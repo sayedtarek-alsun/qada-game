@@ -223,7 +223,7 @@
   };
 
   /* ============ العرض ============ */
-  var TW = 76, TH = 40, GAPX = 6, GAPY = 12, PER_ROW = 4, THICK = 6;
+  var TW = 66, TH = 34, GAPX = 6, GAPY = 14, PER_ROW = 5, THICK = 6;
   function jitter(i) { return Math.abs((Math.sin(i * 12.9898) * 43758.5453) % 1); }   // عشوائي ثابت لكل قطعة
 
   function pipSVG(cx, cy, halfW, halfH, n, idp) {
@@ -253,7 +253,7 @@
     var x = -w / 2, y = -h / 2;
     var g = '<g transform="translate(' + cx.toFixed(1) + ',' + cy.toFixed(1) + ') rotate(' + rot.toFixed(1) + ')">';
     // ظل
-    g += '<rect x="' + (x + 2) + '" y="' + (y + THICK + 3) + '" width="' + w + '" height="' + h + '" rx="6" fill="rgba(0,0,0,.5)" filter="url(#soft)"/>';
+    g += '<rect x="' + (x + 2) + '" y="' + (y + THICK + 3) + '" width="' + w + '" height="' + h + '" rx="6" fill="rgba(0,0,0,.42)" filter="url(#soft)"/>';
     // حرف جانبي
     g += '<rect x="' + x + '" y="' + (y + THICK) + '" width="' + w + '" height="' + h + '" rx="6" fill="url(#sideG)"/>';
     // الوش
@@ -262,10 +262,10 @@
     g += '<rect x="' + (x + 2) + '" y="' + (y + 1.5) + '" width="' + (w - 4) + '" height="' + (h * 0.32) + '" rx="5" fill="url(#sheenG)"/>';
     // الخط الفاصل + النقط
     if (opts.vertical) {
-      g += '<line x1="' + (-w / 2 + 4) + '" y1="0" x2="' + (w / 2 - 4) + '" y2="0" stroke="#A79CD6" stroke-width="1"/>';
+      g += '<line x1="' + (-w / 2 + 4) + '" y1="0" x2="' + (w / 2 - 4) + '" y2="0" stroke="#3A3346" stroke-width=".9"/>';
       g += pipSVG(0, -h * 0.25, w * 0.3, h * 0.16, a) + pipSVG(0, h * 0.25, w * 0.3, h * 0.16, b);
     } else {
-      g += '<line x1="0" y1="' + (-h / 2 + 4) + '" x2="0" y2="' + (h / 2 - 4) + '" stroke="#A79CD6" stroke-width="1"/>';
+      g += '<line x1="0" y1="' + (-h / 2 + 4) + '" x2="0" y2="' + (h / 2 - 4) + '" stroke="#3A3346" stroke-width=".9"/>';
       g += pipSVG(-w * 0.25, 0, w * 0.16, h * 0.3, a) + pipSVG(w * 0.25, 0, w * 0.16, h * 0.3, b);
     }
     if (opts.hot) g += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="6" fill="none" stroke="#F5C24B" stroke-width="2"/>';
@@ -310,19 +310,19 @@
     state.board.forEach(function (t, i) {
       var c = L.cells[i];
       var r = (jitter(i) * 2 - 1) * 4.5;                  // ميل عشوائي ±4.5 درجة
-      var dx = (jitter(i + 7) * 2 - 1) * 1.5;
-      var dy = (jitter(i + 13) * 2 - 1) * 1.2;
+      var dx = (jitter(i + 7) * 2 - 1) * 2.2;
+      var dy = (jitter(i + 13) * 2 - 1) * 2.4;
       out += tile3D(c.x - L.minX + pad + dx, c.y + pad + dy, t.a, t.b, r, {
         vertical: c.vertical, hot: i === state.board.length - 1
       });
     });
     return '<svg class="dsvg" viewBox="0 0 ' + W.toFixed(0) + ' ' + H.toFixed(0) + '" width="' + W.toFixed(0) + '" height="' + H.toFixed(0) + '" preserveAspectRatio="xMidYMin meet">' +
       '<defs>' +
-      '<linearGradient id="ivoryG" x1="0" y1="0" x2="0.25" y2="1"><stop offset="0" stop-color="#FFFCF2"/><stop offset="0.55" stop-color="#F1E9DA"/><stop offset="1" stop-color="#D9CDBA"/></linearGradient>' +
-      '<linearGradient id="sideG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#CBBFA9"/><stop offset="1" stop-color="#9C8F7A"/></linearGradient>' +
+      '<linearGradient id="ivoryG" x1="0" y1="0" x2="0.25" y2="1"><stop offset="0" stop-color="#FFFEF9"/><stop offset="0.55" stop-color="#F8F2E4"/><stop offset="1" stop-color="#E8DFCB"/></linearGradient>' +
+      '<linearGradient id="sideG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E4D9C1"/><stop offset="1" stop-color="#B8AA8E"/></linearGradient>' +
       '<linearGradient id="sheenG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(255,255,255,.55)"/><stop offset="1" stop-color="rgba(255,255,255,0)"/></linearGradient>' +
-      '<radialGradient id="pipG" cx="0.4" cy="0.35" r="0.75"><stop offset="0" stop-color="#0B0820"/><stop offset="0.7" stop-color="#1B1440"/><stop offset="1" stop-color="#3A2F66"/></radialGradient>' +
-      '<filter id="soft" x="-30%" y="-30%" width="180%" height="180%"><feGaussianBlur stdDeviation="2.4"/></filter>' +
+      '<radialGradient id="pipG" cx="0.42" cy="0.34" r="0.8"><stop offset="0" stop-color="#0A0A0C"/><stop offset="0.75" stop-color="#141317"/><stop offset="1" stop-color="#2A2730"/></radialGradient>' +
+      '<filter id="soft" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="3"/></filter>' +
       '</defs>' + out + '</svg>';
   }
 
@@ -330,13 +330,13 @@
     var rot = (jitter(a * 7 + b) * 2 - 1) * 3;
     return '<svg class="dtileSvg' + (cls ? ' ' + cls : '') + '" viewBox="0 0 ' + (TW + 12) + ' ' + (TH + 14) + '" width="' + (TW + 12) + '" height="' + (TH + 14) + '">' +
       '<defs>' +
-      '<linearGradient id="hv' + a + b + '" x1="0" y1="0" x2="0.2" y2="1"><stop offset="0" stop-color="#FFFCF2"/><stop offset="1" stop-color="#DCD1BE"/></linearGradient>' +
-      '<radialGradient id="hp' + a + b + '" cx="0.4" cy="0.35" r="0.75"><stop offset="0" stop-color="#0B0820"/><stop offset="1" stop-color="#3A2F66"/></radialGradient>' +
+      '<linearGradient id="hv' + a + b + '" x1="0" y1="0" x2="0.2" y2="1"><stop offset="0" stop-color="#FFFEF9"/><stop offset="1" stop-color="#EDE3CF"/></linearGradient>' +
+      '<radialGradient id="hp' + a + b + '" cx="0.42" cy="0.34" r="0.8"><stop offset="0" stop-color="#0A0A0C"/><stop offset="1" stop-color="#2A2730"/></radialGradient>' +
       '</defs>' +
       '<g transform="translate(' + (TW / 2 + 6) + ',' + (TH / 2 + 6) + ') rotate(' + rot.toFixed(1) + ')">' +
       '<rect x="' + (-TW / 2 + 1) + '" y="' + (-TH / 2 + THICK) + '" width="' + TW + '" height="' + TH + '" rx="6" fill="url(#sideG)"/>' +
       '<rect x="' + (-TW / 2) + '" y="' + (-TH / 2) + '" width="' + TW + '" height="' + TH + '" rx="6" fill="url(#hv' + a + b + ')" stroke="rgba(255,255,255,.6)" stroke-width=".8"/>' +
-      '<line x1="0" y1="' + (-TH / 2 + 4) + '" x2="0" y2="' + (TH / 2 - 4) + '" stroke="#A79CD6" stroke-width="1"/>' +
+      '<line x1="0" y1="' + (-TH / 2 + 4) + '" x2="0" y2="' + (TH / 2 - 4) + '" stroke="#3A3346" stroke-width=".9"/>' +
       pipSVG(-TW * 0.25, 0, TW * 0.16, TH * 0.3, a).replace(/url\(#pipG\)/g, 'url(#hp' + a + b + ')') +
       pipSVG(TW * 0.25, 0, TW * 0.16, TH * 0.3, b).replace(/url\(#pipG\)/g, 'url(#hp' + a + b + ')') +
       '</g></svg>';
