@@ -542,6 +542,36 @@
     return chain.then(function () { Q.leaveLocal(); });
   };
 
+  Q.askNewRoom = function () {
+    var inRoomNow = !!S.room;
+    var ov = document.createElement('div');
+    ov.className = 'sheet-wrap';
+    ov.innerHTML = '<div class="sheet">' +
+      '<h3>كود جديد</h3>' +
+      '<p class="small muted">' + (inRoomNow
+        ? 'هنفتح قعدة جديدة بكود جديد بنفس اسمك، والقعدة اللي انت فيها هتتساب. تحب؟'
+        : 'هنفتح قعدة جديدة بكود جديد بنفس اسمك.') + '</p>' +
+      '<div class="btn-row">' +
+        '<button class="btn" data-nr="yes">أيوه، كود جديد</button>' +
+        '<button class="btn ghost" data-nr="no">لا، خليني</button>' +
+      '</div></div>';
+    document.body.appendChild(ov);
+    ov.addEventListener('click', function (ev) {
+      var b = ev.target.closest('[data-nr]');
+      if (!b) { if (ev.target === ov) ov.remove(); return; }
+      ov.remove();
+      if (b.getAttribute('data-nr') === 'yes') Q.newRoom();
+    });
+  };
+
+  Q.newRoom = function () {
+    var name = (S.me.name || lastName() || '').trim();
+    if (!name) { S.err = 'اكتب اسمك الأول عشان نفتح كود جديد.'; S.view = 'home'; render(); return; }
+    var opts = { rounds: 10, timer: 20, defense: true };
+    if (!S.room) { Q.createRoom(name, opts); return; }
+    Q.doLeave().then(function () { Q.createRoom(name, opts); });
+  };
+
   Q.leaveLocal = function () {
     if (window.QVoice) window.QVoice.leave();
     Q.stopPolling();
@@ -562,6 +592,7 @@
 
     side.innerHTML = S.room
       ? '<span class="live ' + (S.online ? 'on' : '') + '"><i></i>' + (S.online ? 'لايف' : 'بيوصل') + '</span>' +
+        '<button class="leavebtn newcode" data-act="new-room" title="كود جديد">كود جديد</button>' +
         '<button class="leavebtn" data-act="leave-room" title="خروج من القعدة">خروج</button>'
       : '';
     if (S.room && S.me.id && !S.me.isHost) {
@@ -604,17 +635,18 @@
       '</section>' +
       '<div class="squiggle"></div>' +
       (S.err ? '<div class="err">' + Q.esc(S.err) + '</div>' : '') +
+      '<label class="field"><span class="lbl">اسمك في القعدة</span>' +
+        '<input type="text" id="nameInput" maxlength="14" placeholder="اكتب اسمك" autocomplete="nickname" value="' + Q.esc(S.me.name || '') + '"></label>' +
+      '<div class="btn-row" style="margin-top:14px">' +
+        '<button class="btn" data-act="host-open">اعمل كود جديد</button>' +
+        '<button class="btn ghost" data-act="join-open">ادخل بكود</button>' +
+      '</div>' +
       (S.resume ? '<div class="board resume"><h3>فيه قعدة محفوظة</h3>' +
         '<p class="small muted" style="margin:2px 0 10px">آخر قعدة كنت فيها: <b style="color:var(--gold2)">' + Q.esc(S.resume.code) + '</b>. ' +
         'مش هدخلك فيها لوحدي، اختار.</p>' +
         '<div class="btn-row"><button class="btn" data-act="resume-room">ارجع للقعدة دي</button>' +
         '<button class="btn ghost sm" data-act="drop-session">اطلع منها</button></div></div>' : '') +
-      '<label class="field"><span class="lbl">اسمك في القعدة</span>' +
-        '<input type="text" id="nameInput" maxlength="14" placeholder="اكتب اسمك" autocomplete="nickname" value="' + Q.esc(S.me.name || '') + '"></label>' +
-      '<div class="btn-row">' +
-        '<button class="btn" data-act="host-open">افتح قعدة جديدة</button>' +
-        '<button class="btn ghost" data-act="join-open">ادخل بكود</button>' +
-      '</div>' +
+
       '<div class="board"><h3>اللي جاي في القعدة</h3>' +
         '<p class="small muted">جولات على الماشي، كل جولة سؤال واحد بأربع إجابات، وبعد كل سؤال تشوف الناس جاوبت إيه. ' +
         'في الآخر جولة دفاع: تدافع عن إجابتك في سطر، واللي معاه أقوى دفاع ياخد نقط زيادة.</p></div>';
@@ -789,6 +821,7 @@
       Q.joinRoom(S.linkCode, nm2);
     } else if (act === 'copy-link') { Q.copyLink(); }
     else if (act === 'leave-room') { Q.askLeave(); }
+    else if (act === 'new-room') { Q.askNewRoom(); }
     else if (act === 'resume-room') { Q.resumeSaved(); }
     else if (act === 'drop-session') { Q.dropSaved(); }
     else if (act === 'rounds') { Q.updateRoom({ rounds: +v }); }
