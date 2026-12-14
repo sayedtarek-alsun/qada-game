@@ -222,7 +222,7 @@
   };
 
   /* ============ العرض ============ */
-  var CW = 64, CH = 33, GAP = 7, PER_ROW = 5;
+  var CW = 72, CH = 38, GAP = 8, PER_ROW = 5;
   function pipDotsSVG(cx, cy, halfW, halfH, n) {
     var pos = {
       0: [],
@@ -233,7 +233,7 @@
       5: [[0.26, 0.24], [0.74, 0.24], [0.5, 0.5], [0.26, 0.76], [0.74, 0.76]],
       6: [[0.26, 0.2], [0.74, 0.2], [0.26, 0.5], [0.74, 0.5], [0.26, 0.8], [0.74, 0.8]]
     }[n] || [];
-    var r = Math.min(halfW, halfH) * 0.13;
+    var r = Math.min(halfW, halfH) * 0.155;
     return pos.map(function (q) {
       return '<circle cx="' + (cx - halfW + 2 * halfW * q[0]).toFixed(1) + '" cy="' + (cy - halfH + 2 * halfH * q[1]).toFixed(1) + '" r="' + r.toFixed(1) + '" fill="#231E4B"/>';
     }).join('');
