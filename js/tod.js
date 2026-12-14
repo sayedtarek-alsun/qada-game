@@ -128,6 +128,16 @@
     return (m && BANK[m[1]]) ? m[1] : 'خفيف';
   }
   function playerById(id) { return Q.playerById(id); }
+
+  /* جدول اللعبة: كل واحد يسأل كل واحد مرة واحدة، ومحدش يسأل نفسه.
+     turn = رقم الدور، n = عدد اللاعبين، asker = turn % n، target = (asker + 1 + floor(turn/n)) % n */
+  function scheduleFor(turn, o) {
+    var n = o.length;
+    if (n < 2) return { asker: o[0] || null, target: null };
+    var b = Math.floor(turn / n), a = turn % n;
+    return { asker: o[a % n], target: o[(a + 1 + b) % n] };
+  }
+  Q.TOD.scheduleFor = scheduleFor;
   function usedTexts() {
     var s = {};
     turns().forEach(function (t) { if (t && t.text) s[t.text] = 1; });
@@ -151,7 +161,7 @@
     return Q.updateRoom({
       status: 'tod_pick',
       round_index: 0,
-      rounds: n * 2,
+      rounds: Math.max(1, n * (n - 1)),
       questions: [],
       phase_started_at: Q.now(),
       timer_ends_at: null
@@ -171,10 +181,16 @@
       if (!isCur || room.status !== 'tod_pick') return true;
       var kind = v;
       if (kind === 'auto') kind = Math.random() < 0.5 ? 'صراحة' : 'جرأة';
+      var sch = scheduleFor(turnNo(), order());
+      if (!sch.target) { Q.toast('محتاجين لاعب تاني على الأقل'); return true; }
       var list = turns().slice();
-      list.push({ pid: mine, kind: kind, target: null, text: null, done: null, at: Q.now() });
-      Q.updateRoom({ questions: list, status: 'tod_target', phase_started_at: Q.now(), timer_ends_at: null })
-        .then(function () { return Q.syncAll(); });
+      list.push({ pid: mine, kind: kind, target: sch.target.player_id, text: pickItem(kind, level()), done: null, at: Q.now() });
+      var t0 = Q.now();
+      var ms = kind === 'جرأة' ? 45000 : null;
+      Q.updateRoom({
+        questions: list, status: 'tod_play',
+        phase_started_at: t0, timer_ends_at: ms ? t0 + ms : null
+      }).then(function () { return Q.syncAll(); });
       return true;
     }
 
@@ -284,8 +300,11 @@
 
     if (st === 'tod_pick') {
       var who = isCur ? 'دورك انت' : ('دور ' + Q.esc(cur ? cur.name : ''));
+      var sch0 = scheduleFor(turnNo(), order());
       return head(who + ' — صراحة ولا جرأة؟',
-        isCur ? 'اختار بنفسك، أو سيبها للعبة تختار لك.' : 'مستنيينه يختار…') +
+        isCur
+          ? ('اللعبة هتختار مين هتسأله' + (sch0.target ? ' — جايه على ' + Q.esc(sch0.target.name) : '') + '. اختار النوع، أو سيبها للعبة.')
+          : 'مستنيينه يختار…') +
         turnStrip() +
         (isCur ? '<div class="todkinds">' +
           '<button class="btn todk" data-act="tod-kind" data-v="صراحة">صراحة<span>سؤال تجاوب عليه بصراحة</span></button>' +
