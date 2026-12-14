@@ -24,6 +24,17 @@
     btn.innerHTML = '<span class="chatico"></span><span class="chatlbl">دردشة</span><span class="chatbadge" hidden></span>';
     document.body.appendChild(btn);
     btn.addEventListener('click', function () { open ? close() : openPanel(); });
+    // الزرار بيتحرك فوق شريط الصوت بالظبط عشان ميتعارضش معاه، والصفحة بتاخد مساحة الشريط
+    function place() {
+      var vb = document.querySelector('.voicebar');
+      var h = vb ? Math.round(vb.getBoundingClientRect().height) : 0;
+      btn.style.bottom = (h + 12) + 'px';
+      var po = document.querySelector('.poster');
+      if (po) po.style.paddingBottom = h + 'px';
+    }
+    place();
+    setInterval(place, 900);
+    window.addEventListener('resize', place);
 
     panel = document.createElement('div');
     panel.id = 'chatpanel';
