@@ -1,0 +1,525 @@
+/* قعدة — النواة: الاتصال، الحالة، الغرف، اللوبي */
+(function () {
+  'use strict';
+  var Q = window.Q = {};
+  var CFG = window.QADA_CONFIG || {};
+  var sb = null;
+  try { sb = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, { auth: { persistSession: false } }); }
+  catch (e) { console.error('supabase init', e); }
+
+  Q.sb = sb;
+  Q.DEF_INDEX = 99;
+  Q.REVEAL_MS = 8000;
+  Q.DEFENSE_MS = 75000;
+  Q.VOTE_MS = 35000;
+  Q.DEFRESULT_MS = 9000;
+
+  /* ---------- أدوات ---------- */
+  var AR = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+  Q.ar = function (n) { return String(n).replace(/[0-9]/g, function (d) { return AR[+d]; }); };
+  Q.esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  Q.uid = function () { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); };
+  Q.rndCode = function () {
+    var A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', s = '';
+    for (var i = 0; i < 6; i++) s += A[Math.floor(Math.random() * A.length)];
+    return s;
+  };
+  Q.now = function () { return Date.now() + (S.offset || 0); };
+  Q.toast = function (msg, ms) {
+    var t = document.getElementById('toast');
+    t.textContent = msg; t.hidden = false;
+    clearTimeout(Q._tt); Q._tt = setTimeout(function () { t.hidden = true; }, ms || 2600);
+  };
+  Q.shuffle = function (a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var x = a[i]; a[i] = a[j]; a[j] = x; } return a; };
+
+  /* ---------- الحالة ---------- */
+  var S = Q.S = {
+    view: 'boot',
+    room: null,
+    players: [],
+    answers: [],
+    me: { id: null, name: '', isHost: false, hostSecret: null },
+    offset: 0,
+    online: false,
+    err: '',
+    pending: false
+  };
+
+  var KEY = 'qada.v1';
+  function saveSession() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({
+        code: S.room ? S.room.code : null,
+        id: S.me.id, name: S.me.name, isHost: S.me.isHost, hostSecret: S.me.hostSecret
+      }));
+    } catch (e) {}
+  }
+  function readSession() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
+  Q.clearSession = function () { try { localStorage.removeItem(KEY); } catch (e) {} };
+
+  /* ---------- الشبكة ---------- */
+  function fail(e) {
+    console.error(e);
+    S.err = 'مش عارفين نوصل. بص على النت وحاول تاني.';
+    render();
+  }
+  Q.fetchRoom = function (code) {
+    return sb.from('qd_rooms').select('*').eq('code', code).maybeSingle().then(function (r) {
+      if (r.error) throw r.error;
+      S.room = r.data || null;
+      return S.room;
+    });
+  };
+  Q.fetchPlayers = function () {
+    if (!S.room) return Promise.resolve([]);
+    return sb.from('qd_players').select('*').eq('room_code', S.room.code).order('joined_at', { ascending: true })
+      .then(function (r) {
+        if (r.error) throw r.error;
+        S.players = r.data || [];
+        return S.players;
+      });
+  };
+  Q.fetchAnswers = function () {
+    if (!S.room) return Promise.resolve([]);
+    return sb.from('qd_answers').select('*').eq('room_code', S.room.code).in('round_index', [S.room.round_index, Q.DEF_INDEX])
+      .then(function (r) {
+        if (r.error) throw r.error;
+        S.answers = r.data || [];
+        return S.answers;
+      });
+  };
+  Q.syncAll = function () {
+    if (!S.room) return Promise.resolve();
+    return Q.fetchRoom(S.room.code).then(function () { return Q.fetchPlayers(); }).then(function () { return Q.fetchAnswers(); })
+      .then(function () { S.err = ''; render(); })
+      .catch(fail);
+  };
+
+  Q.updateRoom = function (patch) {
+    if (!S.room) return Promise.resolve();
+    return sb.from('qd_rooms').update(patch).eq('code', S.room.code).then(function (r) {
+      if (r.error) throw r.error;
+      Object.keys(patch).forEach(function (k) { S.room[k] = patch[k]; });
+      render();
+    }).catch(fail);
+  };
+
+  Q.createRoom = function (name, opts) {
+    var code = Q.rndCode();
+    var pid = Q.uid();
+    var secret = Q.uid();
+    S.me.id = pid; S.me.name = name; S.me.isHost = true; S.me.hostSecret = secret;
+    S.pending = true; render();
+    return sb.from('qd_rooms').insert({
+      code: code, host_secret: secret, status: 'lobby', round_index: 0,
+      rounds: opts.rounds, timer_seconds: opts.timer, questions: [], defense: opts.defense, focus: 'all'
+    }).then(function (r) {
+      if (r.error) throw r.error;
+      return sb.from('qd_players').insert({ room_code: code, player_id: pid, name: name, is_host: true, color: opts.color || 0 });
+    }).then(function (r) {
+      if (r.error) throw r.error;
+      return Q.fetchRoom(code);
+    }).then(function () {
+      S.pending = false; saveSession(); Q.subscribe(); Q.startPolling();
+      S.view = 'lobby'; render(); history.replaceState(null, '', '#' + code);
+      Q.syncAll();
+    }).catch(function (e) { S.pending = false; fail(e); });
+  };
+
+  Q.joinRoom = function (code, name) {
+    code = String(code || '').trim().toUpperCase();
+    S.pending = true; S.err = ''; render();
+    return Q.fetchRoom(code).then(function (room) {
+      if (!room) throw new Error('no-room');
+      var pid = Q.uid();
+      S.me.id = pid; S.me.name = name; S.me.isHost = false; S.me.hostSecret = null;
+      return sb.from('qd_players').insert({ room_code: code, player_id: pid, name: name, is_host: false, color: Math.floor(Math.random() * 6) })
+        .then(function (r) { if (r.error) throw r.error; });
+    }).then(function () {
+      S.pending = false; saveSession(); Q.subscribe(); Q.startPolling();
+      S.view = 'lobby'; render(); history.replaceState(null, '', '#' + code);
+      Q.syncAll();
+    }).catch(function (e) {
+      S.pending = false;
+      S.err = (e && e.message === 'no-room') ? 'مفيش قعدة بالكود ده. راجع الكود تاني.' : 'مش قادرين ندخل القعدة دلوقتي.';
+      render();
+    });
+  };
+
+  Q.answer = function (choice, confident) {
+    if (!S.room) return;
+    var row = {
+      room_code: S.room.code, round_index: S.room.round_index, player_id: S.me.id,
+      choice: choice, confident: !!confident
+    };
+    sb.from('qd_answers').upsert(row, { onConflict: 'room_code,round_index,player_id' }).then(function (r) {
+      if (r.error) { fail(r.error); return; }
+      var found = false;
+      S.answers.forEach(function (a) {
+        if (a.player_id === S.me.id && a.round_index === row.round_index) { a.choice = choice; a.confident = !!confident; found = true; }
+      });
+      if (!found) S.answers.push(row);
+      render();
+    });
+  };
+
+  Q.setConfident = function (v) {
+    var a = myAnswer();
+    Q.answer(a ? a.choice : null, v);
+  };
+
+  /* ---------- الاشتراك اللحظي ---------- */
+  var chan = null;
+  Q.subscribe = function () {
+    if (!S.room || chan) return;
+    var code = S.room.code;
+    try {
+      chan = sb.channel('qada:' + code)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'qd_rooms', filter: 'code=eq.' + code }, debounce)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'qd_players', filter: 'room_code=eq.' + code }, debounce)
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'qd_answers', filter: 'room_code=eq.' + code }, debounce)
+        .subscribe(function (st) {
+          S.online = (st === 'SUBSCRIBED');
+          render();
+        });
+    } catch (e) { console.warn('realtime', e); }
+  };
+  var dTimer = null;
+  function debounce() { clearTimeout(dTimer); dTimer = setTimeout(function () { Q.syncAll(); }, 140); }
+
+  var poll = null;
+  Q.startPolling = function () {
+    if (poll) return;
+    poll = setInterval(function () {
+      if (document.hidden || !S.room) return;
+      Q.fetchRoom(S.room.code).then(function () { return Q.fetchPlayers(); }).then(function () { return Q.fetchAnswers(); })
+        .then(function () { render(); }).catch(function () {});
+    }, 2500);
+  };
+  Q.stopPolling = function () { if (poll) { clearInterval(poll); poll = null; } if (chan) { try { sb.removeChannel(chan); } catch (e) {} chan = null; } };
+
+  /* ---------- الساعة المشتركة ---------- */
+  function syncClock() {
+    var url = CFG.supabaseUrl + '/rest/v1/qd_rooms?select=code&limit=1';
+    return fetch(url, { headers: { apikey: CFG.supabaseAnonKey, Authorization: 'Bearer ' + CFG.supabaseAnonKey } })
+      .then(function (res) {
+        var d = res.headers.get('date');
+        if (d) S.offset = Date.parse(d) - Date.now();
+      }).catch(function () {});
+  }
+
+  /* ---------- دور المشرف في تقدّم المراحل ---------- */
+  var busy = false;
+  Q.hostTick = function () {
+    var r = S.room;
+    if (!r || !S.me.isHost || busy) return;
+    var t = Q.now();
+    if (r.status === 'q' && t >= (r.timer_ends_at || 0) + 250) { busy = true; Q.scoreRound().then(function () { busy = false; }); }
+    else if (r.status === 'reveal' && t >= (r.phase_started_at || 0) + Q.REVEAL_MS) { busy = true; Q.nextPhase().then(function () { busy = false; }); }
+    else if (r.status === 'defense' && t >= (r.phase_started_at || 0) + Q.DEFENSE_MS) { busy = true; Q.updateRoom({ status: 'defense_vote', phase_started_at: t, timer_ends_at: t + Q.VOTE_MS }).then(function () { busy = false; }); }
+    else if (r.status === 'defense_vote' && t >= (r.timer_ends_at || 0)) { busy = true; Q.scoreDefense().then(function () { busy = false; }); }
+    else if (r.status === 'defense_result' && t >= (r.phase_started_at || 0) + Q.DEFRESULT_MS) { busy = true; Q.updateRoom({ status: 'end', phase_started_at: t, timer_ends_at: null }).then(function () { busy = false; }); }
+  };
+  setInterval(function () { Q.hostTick(); }, 600);
+
+  Q.scoreRound = function () {
+    var r = S.room, qi = r.round_index;
+    return sb.from('qd_answers').select('*').eq('room_code', r.code).eq('round_index', qi).then(function (res) {
+      if (res.error) throw res.error;
+      var rows = res.data || [];
+      var q = (r.questions || [])[qi];
+      var correct = q ? q.best : -1;
+      var ups = rows.map(function (a) {
+        var pts = 0;
+        if (a.choice != null && a.choice === correct) pts = a.confident ? 150 : 100;
+        else if (a.confident) pts = -25;
+        a.points = pts;
+        return sb.from('qd_answers').update({ points: pts }).eq('room_code', r.code).eq('round_index', qi).eq('player_id', a.player_id);
+      });
+      return Promise.all(ups);
+    }).then(function () {
+      return sb.from('qd_answers').select('*').eq('room_code', r.code);
+    }).then(function (res) {
+      if (res.error) throw res.error;
+      var all = res.data || [];
+      return Promise.all(S.players.map(function (p) {
+        var mine = all.filter(function (a) { return a.player_id === p.player_id; });
+        var score = mine.reduce(function (s, a) { return s + (a.points || 0); }, 0);
+        var right = 0, conf = 0;
+        mine.forEach(function (a) {
+          var q = (r.questions || [])[a.round_index];
+          if (q && a.choice === q.best && a.round_index !== Q.DEF_INDEX) right++;
+          if (a.confident && a.round_index !== Q.DEF_INDEX) conf++;
+        });
+        return sb.from('qd_players').update({ score: score, correct_count: right, confident_count: conf }).eq('room_code', r.code).eq('player_id', p.player_id);
+      }));
+    }).then(function () {
+      return Q.updateRoom({ status: 'reveal', phase_started_at: Q.now(), timer_ends_at: null });
+    }).then(function () { return Q.syncAll(); }).catch(fail);
+  };
+
+  Q.nextPhase = function () {
+    var r = S.room, t = Q.now();
+    var next = r.round_index + 1;
+    if (next < r.rounds) {
+      return Q.updateRoom({ status: 'q', round_index: next, phase_started_at: t, timer_ends_at: t + r.timer_seconds * 1000 })
+        .then(function () { return Q.syncAll(); });
+    }
+    if (r.defense && S.players.length >= 2) {
+      return Q.updateRoom({ status: 'defense', round_index: next, phase_started_at: t, timer_ends_at: null })
+        .then(function () { return Q.syncAll(); });
+    }
+    return Q.updateRoom({ status: 'end', round_index: next, phase_started_at: t, timer_ends_at: null })
+      .then(function () { return Q.syncAll(); });
+  };
+
+  Q.scoreDefense = function () {
+    var r = S.room, t = Q.now();
+    return sb.from('qd_answers').select('*').eq('room_code', r.code).eq('round_index', Q.DEF_INDEX).then(function (res) {
+      if (res.error) throw res.error;
+      var rows = res.data || [];
+      var counts = {};
+      rows.forEach(function (a) { if (a.defense_vote_for) counts[a.defense_vote_for] = (counts[a.defense_vote_for] || 0) + 1; });
+      return Promise.all(S.players.map(function (p) {
+        var bonus = (counts[p.player_id] || 0) * 50;
+        if (!bonus) return null;
+        return sb.from('qd_players').update({ score: (p.score || 0) + bonus }).eq('room_code', r.code).eq('player_id', p.player_id);
+      }));
+    }).then(function () {
+      return Q.updateRoom({ status: 'defense_result', phase_started_at: t, timer_ends_at: null });
+    }).then(function () { return Q.syncAll(); }).catch(fail);
+  };
+
+  /* ---------- مساعدات عرض ---------- */
+  Q.myAnswer = function () {
+    if (!S.room) return null;
+    var idx = S.room.round_index;
+    var out = null;
+    S.answers.forEach(function (a) { if (a.player_id === S.me.id && a.round_index === idx) out = a; });
+    return out;
+  };
+  Q.answersFor = function (idx) { return S.answers.filter(function (a) { return a.round_index === idx; }); };
+  Q.playerById = function (id) { var p = null; S.players.forEach(function (x) { if (x.player_id === id) p = x; }); return p; };
+  Q.sorted = function () { return S.players.slice().sort(function (a, b) { return (b.score || 0) - (a.score || 0); }); };
+  var COLORS = ['#B23A2E', '#0F5E5A', '#E3A008', '#6B4A2F', '#7A2E52', '#2F4858'];
+  Q.color = function (i) { return COLORS[(i || 0) % COLORS.length]; };
+
+  Q.stampSVG = function (size) {
+    var s = size || 34;
+    return '<svg viewBox="0 0 100 100" width="' + s + '" height="' + s + '" aria-hidden="true">' +
+      '<defs><filter id="rgh"><feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="2" result="n"/>' +
+      '<feDisplacementMap in="SourceGraphic" in2="n" scale="1.6"/></filter></defs>' +
+      '<g filter="url(#rgh)"><circle cx="50" cy="50" r="45" fill="none" stroke="#B23A2E" stroke-width="5"/>' +
+      '<circle cx="50" cy="50" r="37" fill="none" stroke="#B23A2E" stroke-width="1.6"/>' +
+      '<path id="tp" d="M50,50 m-30,0 a30,30 0 1,1 60,0" fill="none"/>' +
+      '<text font-family="Plex Arabic,sans-serif" font-size="10" font-weight="600" fill="#B23A2E" letter-spacing="1.2">' +
+      '<textPath href="#tp" startOffset="6%">لعبة القعدة المصرية</textPath></text>' +
+      '<text x="50" y="57" text-anchor="middle" font-family="Baloo Bhaijaan 2,sans-serif" font-size="30" font-weight="800" fill="#1B1714">قعدة</text>' +
+      '</g></svg>';
+  };
+
+  /* ---------- الراوتر ---------- */
+  function render() {
+    var app = document.getElementById('app');
+    var side = document.getElementById('barSide');
+    var mark = document.getElementById('brandMark');
+    if (mark && !mark.innerHTML) mark.innerHTML = Q.stampSVG(34);
+
+    side.innerHTML = S.room ? '<span class="live ' + (S.online ? 'on' : '') + '"><i></i>' + (S.online ? 'لايف' : 'بيوصل') + '</span>' : '';
+
+    var html = '';
+    if (S.err && !S.room) html = Q.viewHome();
+    else if (!S.room || S.view === 'home') html = Q.viewHome();
+    else if (S.view === 'join') html = Q.viewJoin();
+    else if (!S.room) html = Q.viewHome();
+    else if (S.room.status === 'lobby') html = Q.viewLobby();
+    else if (S.room.status === 'q') html = Q.viewQuestion();
+    else if (S.room.status === 'reveal') html = Q.viewReveal();
+    else if (S.room.status === 'defense') html = Q.viewDefense();
+    else if (S.room.status === 'defense_vote') html = Q.viewDefenseVote();
+    else if (S.room.status === 'defense_result') html = Q.viewDefenseResult();
+    else html = Q.viewEnd();
+
+    if (app.innerHTML !== html) app.innerHTML = html;
+    if (Q.afterRender) Q.afterRender();
+  }
+  Q.render = render;
+
+  /* ---------- شاشة البيت ---------- */
+  Q.viewHome = function () {
+    return '' +
+      '<section class="center" style="padding:6px 0 4px">' +
+        '<div style="display:inline-block;transform:rotate(-4deg);margin-bottom:6px">' + Q.stampSVG(96) + '</div>' +
+        '<h1 style="font-size:46px;letter-spacing:-1.5px;margin-top:2px">قعدة</h1>' +
+        '<p class="small muted" style="margin-top:6px;max-width:300px;margin-inline:auto">أسئلة سهلة من حياتنا، والقعدة تحلو. ' +
+        'اللي بيحسم صح بياخد النقط، والسرعة مش مهمة.</p>' +
+      '</section>' +
+      '<div class="squiggle"></div>' +
+      (S.err ? '<div class="err">' + Q.esc(S.err) + '</div>' : '') +
+      '<label class="field"><span class="lbl">اسمك في القعدة</span>' +
+        '<input type="text" id="nameInput" maxlength="14" placeholder="اكتب اسمك" autocomplete="nickname" value="' + Q.esc(S.me.name || '') + '"></label>' +
+      '<div class="btn-row">' +
+        '<button class="btn" data-act="host-open">افتح قعدة جديدة</button>' +
+        '<button class="btn ghost" data-act="join-open">ادخل بكود</button>' +
+      '</div>' +
+      '<div class="board"><h3>اللي جاي في القعدة</h3>' +
+        '<p class="small muted">جولات على الماشي، كل جولة سؤال واحد بأربع إجابات، وبعد كل سؤال تشوف الناس جاوبت إيه. ' +
+        'في الآخر جولة دفاع: تدافع عن إجابتك في سطر، واللي معاه أقوى دفاع ياخد نقط زيادة.</p></div>';
+  };
+
+  Q.viewJoin = function () {
+    return '' +
+      '<h2 style="font-size:28px">ادخل بكود</h2>' +
+      '<p class="small muted" style="margin-top:6px">الكود ٦ حروف، صاحبك اللي فاتح القعدة هيبعتهولك.</p>' +
+      (S.err ? '<div class="err">' + Q.esc(S.err) + '</div>' : '') +
+      '<div class="field" style="margin-top:16px"><span class="lbl">كود القعدة</span>' +
+        '<input type="text" id="codeInput" class="code-input" maxlength="6" inputmode="latin" placeholder="ABC123" autocomplete="off" spellcheck="false"></div>' +
+      '<label class="field"><span class="lbl">اسمك</span>' +
+        '<input type="text" id="nameInput" maxlength="14" placeholder="اكتب اسمك" value="' + Q.esc(S.me.name || '') + '"></label>' +
+      '<div class="btn-row"><button class="btn" data-act="join-go"' + (S.pending ? ' disabled' : '') + '>يلا ندخل</button>' +
+      '<button class="btn ghost sm" data-act="home">رجوع</button></div>';
+  };
+
+  /* ---------- اللوبي ---------- */
+  Q.viewLobby = function () {
+    var r = S.room, isHost = S.me.isHost;
+    var chips = S.players.map(function (p) {
+      return '<span class="pchip' + (p.player_id === S.me.id ? ' me' : '') + '">' +
+        '<i class="dot" style="background:' + Q.color(p.color) + '"></i>' + Q.esc(p.name) +
+        (p.is_host ? '<b class="crown">المشرف</b>' : '') + '</span>';
+    }).join('');
+    var link = location.origin + location.pathname + '#' + r.code;
+    return '' +
+      '<div class="spread"><h2 style="font-size:24px">القعدة جاهزة</h2><span class="sticker">' + Q.ar(S.players.length) + ' لاعب</span></div>' +
+      '<div class="ticket"><div class="ticket-inner">' +
+        '<div class="ticket-label center">كود القعدة — ابعته لصحابك</div>' +
+        '<div class="code">' + Q.esc(r.code) + '</div>' +
+        '<div class="center"><button class="btn ghost sm" data-act="copy-link" style="max-width:190px;margin-inline:auto">انسخ اللينك</button></div>' +
+      '</div></div>' +
+      '<h3 style="font-size:15px;margin-bottom:2px">اللاعبين</h3>' +
+      '<div class="pchips">' + (chips || '<span class="small muted">لسه محدش دخل</span>') + '</div>' +
+      (isHost ? '' +
+        '<div class="setting"><span class="lbl">القعدة في إيه؟</span><div class="seg" style="gap:6px">' +
+          '<button data-act="focus" data-v="all" aria-pressed="' + (!r.focus || r.focus === 'all') + '" style="flex:1 1 100%">كل حاجة</button>' +
+          (window.QADA_CATS || []).map(function (c) {
+            return '<button data-act="focus" data-v="' + Q.esc(c) + '" aria-pressed="' + (r.focus === c) + '" style="flex:1 1 auto;font-size:13.5px;min-height:40px;padding:6px 8px">' + Q.esc(c) + '</button>';
+          }).join('') +
+        '</div></div>' +
+        '<div class="setting"><span class="lbl">عدد الجولات</span><div class="seg" data-seg="rounds">'
+          [5, 10, 15].map(function (n) { return '<button data-act="rounds" data-v="' + n + '" aria-pressed="' + (r.rounds === n) + '">' + Q.ar(n) + '</button>'; }).join('') +
+        '</div></div>' +
+        '<div class="setting"><span class="lbl">وقت السؤال (ثانية)</span><div class="seg" data-seg="timer">' +
+          [15, 20, 25, 30].map(function (n) { return '<button data-act="timer" data-v="' + n + '" aria-pressed="' + (r.timer_seconds === n) + '">' + Q.ar(n) + '</button>'; }).join('') +
+        '</div></div>' +
+        '<div class="setting"><span class="lbl">جولة الدفاع</span><div class="seg">' +
+          '<button data-act="defense" data-v="1" aria-pressed="' + (r.defense === true) + '">شغالة</button>' +
+          '<button data-act="defense" data-v="0" aria-pressed="' + (r.defense === false) + '">مقفولة</button>' +
+        '</div></div>' +
+        '<div style="margin-top:18px"><button class="btn" data-act="start"' + (S.players.length < 1 ? ' disabled' : '') + '>يلا نبدأ</button></div>'
+      : '<div class="wait"><span class="dots"><i></i><i></i><i></i></span> مستنيين المشرف يبدأ</div>') +
+      '<div class="board"><p class="tiny muted center">نقط: إجابة صح ١٠٠ · واثق وصح +٥٠ · واثق وغلط −٢٥ · كل صوت في الدفاع +٥٠. مفيش نقط للسرعة.</p></div>';
+  };
+
+  Q.copyLink = function () {
+    var link = location.origin + location.pathname + '#' + S.room.code;
+    var done = function () { Q.toast('اتنسخ اللينك'); };
+    if (navigator.share) { navigator.share({ title: 'قعدة', text: 'تعالى نلعب قعدة', url: link }).then(done).catch(function () {}); return; }
+    if (navigator.clipboard) navigator.clipboard.writeText(link).then(done).catch(function () { Q.toast(link, 5000); return; });
+    else Q.toast(link, 5000);
+  };
+
+  /* ---------- التشغيل ---------- */
+  Q.boot = function () {
+    syncClock().then(function () {
+      var s = readSession();
+      if (s && s.code) {
+        S.me.id = s.id; S.me.name = s.name || ''; S.me.isHost = !!s.isHost; S.me.hostSecret = s.hostSecret || null;
+        Q.fetchRoom(s.code).then(function (room) {
+          if (!room) { Q.clearSession(); S.room = null; S.view = 'home'; render(); return; }
+          Q.subscribe(); Q.startPolling();
+          S.view = 'lobby'; render();
+          return Q.syncAll();
+        }).catch(function () { S.view = 'home'; render(); });
+        return;
+      }
+      var h = (location.hash || '').replace('#', '').toUpperCase();
+      if (/^[A-Z0-9]{6}$/.test(h)) { S.view = 'join'; render(); setTimeout(function () { var c = document.getElementById('codeInput'); if (c) { c.value = h; var n = document.getElementById('nameInput'); if (n) n.focus(); } }, 30); return; }
+      S.view = 'home'; render();
+    });
+  };
+
+  /* ---------- الأحداث ---------- */
+  document.addEventListener('click', function (ev) {
+    var t = ev.target.closest('[data-act]');
+    if (!t) return;
+    var act = t.getAttribute('data-act');
+    var v = t.getAttribute('data-v');
+    if (act === 'host-open') {
+      var nm = (document.getElementById('nameInput') || {}).value || '';
+      nm = nm.trim();
+      if (!nm) { Q.toast('اكتب اسمك الأول'); return; }
+      S.me.name = nm;
+      Q.createRoom(nm, { rounds: 10, timer: 20, defense: true });
+    } else if (act === 'join-open') {
+      S.err = ''; S.view = 'join'; render();
+      setTimeout(function () { var c = document.getElementById('codeInput'); if (c) c.focus(); }, 40);
+    } else if (act === 'home') {
+      S.err = ''; S.view = 'home'; render();
+    } else if (act === 'join-go') {
+      var code = (document.getElementById('codeInput') || {}).value || '';
+      var name = ((document.getElementById('nameInput') || {}).value || '').trim();
+      code = code.trim().toUpperCase();
+      if (code.length < 6) { Q.toast('الكود ٦ حروف'); return; }
+      if (!name) { Q.toast('اكتب اسمك'); return; }
+      Q.joinRoom(code, name);
+    } else if (act === 'copy-link') { Q.copyLink(); }
+    else if (act === 'rounds') { Q.updateRoom({ rounds: +v }); }
+    else if (act === 'timer') { Q.updateRoom({ timer_seconds: +v }); }
+    else if (act === 'defense') { Q.updateRoom({ defense: v === '1' }); }
+    else if (act === 'focus') { Q.updateRoom({ focus: v }); }
+    else if (act === 'start') { Q.startMatch(); }
+    else if (Q.handleAction) { Q.handleAction(act, t); }
+  });
+
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Enter') {
+      var id = ev.target && ev.target.id;
+      if (id === 'codeInput' || id === 'nameInput') {
+        var go = document.querySelector('[data-act="join-go"],[data-act="host-open"]');
+        if (go) { ev.preventDefault(); go.click(); }
+      }
+    }
+  });
+
+  Q.startMatch = function () {
+    var r = S.room;
+    if (S.pending) return;
+    S.pending = true; render();
+    sb.rpc('qd_pick', { p_rounds: r.rounds, p_focus: r.focus || 'all' }).then(function (res) {
+      if (res.error) throw res.error;
+      var qs = res.data || [];
+      if (!qs.length) throw new Error('no-questions');
+      var t = Q.now();
+      return Q.updateRoom({
+        status: 'q', round_index: 0, questions: qs, rounds: Math.min(r.rounds, qs.length),
+        phase_started_at: t, timer_ends_at: t + r.timer_seconds * 1000
+      });
+    }).then(function () { S.pending = false; return Q.syncAll(); })
+      .catch(function (e) {
+        S.pending = false; console.error(e);
+        Q.toast(e && e.message === 'no-questions' ? 'بنك الأسئلة فاضي دلوقتي' : 'مش قادرين نبدأ دلوقتي، حاول تاني');
+        render();
+      });
+  };
+
+  document.getElementById('brandHome').addEventListener('click', function (e) {
+    e.preventDefault();
+    if (S.room) { if (!confirm('تخرج من القعدة؟')) return; }
+    Q.stopPolling(); Q.clearSession();
+    S.room = null; S.players = []; S.answers = []; S.me.isHost = false; S.me.id = null;
+    S.view = 'home'; S.err = ''; history.replaceState(null, '', location.pathname);
+    render();
+  });
+
+  window.addEventListener('beforeunload', function () { /* الحالة محفوظة في السيرفر */ });
+})();
