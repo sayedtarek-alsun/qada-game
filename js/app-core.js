@@ -698,11 +698,8 @@
     side.innerHTML = (S.room
       ? '<span class="live ' + (S.online ? 'on' : '') + '"><i></i></span>' +
         '<button class="leavebtn" data-act="account" title="حسابي">حسابي</button>' +
-        '<details class="hmenu"><summary aria-label="قائمة" title="قائمة">⋮</summary>' +
-          '<div class="hmenubody">' +
-            '<button class="leavebtn newcode" data-act="new-room">كود جديد</button>' +
-            '<button class="leavebtn" data-act="leave-room">خروج من القعدة</button>' +
-          '</div></details>'
+        '<button class="leavebtn newcode" data-act="new-room" title="كود جديد">كود جديد</button>' +
+        '<button class="leavebtn" data-act="leave-room" title="خروج">خروج</button>'
       : '<button class="leavebtn" data-act="account" title="حسابي">حسابي</button>');
     if (S.room && S.me.id && !S.me.isHost) {
       var myRow = null;
@@ -824,7 +821,7 @@
           var todOn = String(r.focus || '').indexOf('tod:') === 0;
           var domOn = String(r.focus || '') === 'domino';
           var lvl = todOn ? String(r.focus).slice(4) : 'خفيف';
-          return '<div class="setting"><span class="lbl">الوضع</span><div class="seg">' +
+          return '<div class="setting"><span class="lbl">الوضع</span><div class="modes">' +
               '<button data-act="mode" data-v="quiz" aria-pressed="' + (!todOn && !domOn) + '">أسئلة</button>' +
               '<button data-act="mode" data-v="tod" aria-pressed="' + todOn + '">صراحة وجرأة</button>' +
               '<button data-act="mode" data-v="domino" aria-pressed="' + domOn + '">دومينو</button>' +
