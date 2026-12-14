@@ -132,7 +132,7 @@
     return sb().from('qd_profiles').select('*').ilike('name', '%' + q + '%').limit(8).then(function (r) {
       if (r.error) { toast('الحسابات مش مفعّلة على السيرفر لسه'); return false; }
       var rows = (r.data || []).filter(function (p) { return p.player_key !== myKey(); });
-      if (!rows.length) { searchResults = null; render(); toast('مفيش لاعب بالاسم ده. جرّب تكتب كوده QD-XXXX'); return false; }
+      if (!rows.length) { searchResults = []; render(); toast('مفيش لاعب بالاسم ده. جرّب تكتب كوده QD-XXXX'); return false; }
       if (rows.length === 1) return sendByKey(rows[0].player_key, rows[0].name);
       searchResults = rows;
       render();
@@ -232,11 +232,11 @@
           '<input id="accAdd" type="text" placeholder="اسم اللاعب أو QD-7X4K" autocomplete="off" spellcheck="false"></label>' +
         '<div class="btn-row"><button class="btn" data-acc="add">دوّر وابعت طلب</button></div>' +
         (searchResults ? '<h3 style="font-size:15px;margin-top:14px">نتايج البحث</h3>' +
-          searchResults.map(function (p) {
+          (searchResults.length ? searchResults.map(function (p) {
             return '<div class="accrow"><span><b>' + Q.esc(p.name) + '</b>' +
-              '<span class="tiny muted"> · ' + Q.esc(p.player_key) + ' · آخر ظهور ' + Q.esc(ago(p.last_seen)) + '</span></span>' +
+              '<span class="tiny muted" style="display:block">' + Q.esc(p.player_key) + ' · آخر ظهور ' + Q.esc(ago(p.last_seen)) + '</span></span>' +
               '<button class="btn sm" data-acc="ask" data-v="' + Q.esc(p.player_key) + '">ابعت طلب</button></div>';
-          }).join('') : '') +
+          }).join('') : '<p class="small muted">مفيش لاعب بالاسم ده. اتأكد من الاسم أو جرّب تكتب كوده QD-XXXX.</p>') : '') +
         (inc ? '<h3 style="font-size:15px;margin-top:14px">طلبات جات لك</h3>' + inc : '') +
         (accepted.length ? '<h3 style="font-size:15px;margin-top:14px">أصحابك</h3>' + list : '<p class="small muted" style="margin-top:12px">لسه مفيش أصحاب.</p>') +
         (out ? '<h3 style="font-size:15px;margin-top:14px">طلبات بعتها</h3>' + out : '');
