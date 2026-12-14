@@ -192,6 +192,12 @@
     }).catch(function () { return false; });
   };
 
+  // الاسم المحفوظ في الحساب بيكسب على اللي مكتوب في اللوبي
+  function savedNm(typed) {
+    var n = (window.QACC && QACC.name) ? String(QACC.name() || '').trim() : '';
+    return n || typed;
+  }
+
   Q.createRoom = function (name, opts) {
     var code = Q.rndCode();
     var pid = Q.uid();
@@ -927,7 +933,7 @@
       nm = nm.trim();
       if (!nm) { Q.toast('اكتب اسمك الأول'); return; }
       S.me.name = nm;
-      Q.createRoom(nm, { rounds: 10, timer: 20, defense: true });
+      Q.createRoom(savedNm(nm), { rounds: 10, timer: 20, defense: true });
     } else if (act === 'join-open') {
       S.err = ''; S.view = 'join'; render();
       setTimeout(function () { var c = document.getElementById('codeInput'); if (c) c.focus(); }, 40);
@@ -941,11 +947,11 @@
       if (!code.length) { S.err = 'اكتب كود القعدة الأول. الكود ٦ حروف زي A7K2Q9.'; render(); return; }
       if (code.length !== 6) { S.err = 'الكود ٦ حروف بالظبط، وانت كتبت ' + Q.ar(code.length) + '. راجع الكود مع صاحبك.'; render(); return; }
       if (!name) { S.err = 'اكتب اسمك عشان الناس تعرفك في القعدة.'; render(); return; }
-      Q.joinRoom(code, name);
+      Q.joinRoom(code, savedNm(name));
     } else if (act === 'joinlink-go') {
       var nm2 = ((document.getElementById('nameInput') || {}).value || '').trim();
       if (!nm2) { Q.toast('اكتب اسمك'); return; }
-      Q.joinRoom(S.linkCode, nm2);
+      Q.joinRoom(S.linkCode, savedNm(nm2));
     } else if (act === 'copy-link') { Q.copyLink(); }
     else if (act === 'leave-room') { Q.askLeave(); }
     else if (act === 'kick') { Q.askKick(t.getAttribute('data-v'), t.getAttribute('data-n')); }
