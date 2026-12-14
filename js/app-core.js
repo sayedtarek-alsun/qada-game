@@ -674,11 +674,12 @@
     var mark = document.getElementById('brandMark');
     if (mark && !mark.innerHTML) mark.innerHTML = Q.stampSVG(34);
 
-    side.innerHTML = S.room
+    side.innerHTML = (S.room
       ? '<span class="live ' + (S.online ? 'on' : '') + '"><i></i>' + (S.online ? 'لايف' : 'بيوصل') + '</span>' +
+        '<button class="leavebtn" data-act="account" title="حسابي">حسابي</button>' +
         '<button class="leavebtn newcode" data-act="new-room" title="كود جديد">كود جديد</button>' +
         '<button class="leavebtn" data-act="leave-room" title="خروج من القعدة">خروج</button>'
-      : '';
+      : '<button class="leavebtn" data-act="account" title="حسابي">حسابي</button>');
     if (S.room && S.me.id && !S.me.isHost) {
       var myRow = null;
       S.players.forEach(function (p) { if (p.player_id === S.me.id) myRow = p; });
@@ -703,6 +704,7 @@
     if (app.innerHTML !== html) app.innerHTML = html;
     if (Q.afterRender) Q.afterRender();
     if (window.QChat) window.QChat.refresh();
+    if (window.QACC) window.QACC.heartbeat();
     if (window.QVoice) {
       var turn = Q.defenseTurn();
       window.QVoice.duck(!!turn && !!turn.player && turn.player.player_id === S.me.id);
@@ -932,6 +934,7 @@
     } else if (act === 'copy-link') { Q.copyLink(); }
     else if (act === 'leave-room') { Q.askLeave(); }
     else if (act === 'kick') { Q.askKick(t.getAttribute('data-v'), t.getAttribute('data-n')); }
+    else if (act === 'account') { if (window.QACC) window.QACC.open(); }
     else if (act === 'new-room') { Q.askNewRoom(); }
     else if (act === 'resume-room') { Q.resumeSaved(); }
     else if (act === 'drop-session') { Q.dropSaved(); }
