@@ -121,40 +121,59 @@
   /* ================= الدفاع ================= */
   Q.viewDefense = function () {
     var r = S.room;
-    var defs = S.answers.filter(function (a) { return a.round_index === Q.DEF_INDEX && a.defense; });
+    var turn = Q.defenseTurn() || { i: 0, total: 0, player: null, left: 0, order: [] };
+    var v = window.QVoice ? window.QVoice.state() : null;
     var mine = null;
     S.answers.forEach(function (a) { if (a.round_index === Q.DEF_INDEX && a.player_id === S.me.id) mine = a; });
+    var isMine = !!(turn.player && turn.player.player_id === S.me.id);
+    var order = turn.order || [];
+    var strip = order.map(function (p, i) {
+      var cls = i < turn.i ? 'done' : (i === turn.i ? 'now' : '');
+      return '<span class="dturn ' + cls + '">' + Q.ar(i + 1) + ' · ' + Q.esc(p.name) + '</span>';
+    }).join('');
+    var line;
+    if (isMine) {
+      if (v && v.on && !v.muted) line = '<div class="def-live"><span class="livedot"></span>دورك انت — الميك مفتوح، اتكلم ٣٠ ثانية</div>';
+      else if (v && v.blocked) line = '<div class="def-hint">المتصفح رفض الميك، فاكتب دفاعك تحت. نفس النقط بالظبط.</div>';
+      else line = '<div class="def-hint">افتح الميك من الشريط اللي تحت واتكلم بصوتك، أو اكتب دفاعك هنا.</div>';
+    } else if (turn.player) {
+      line = '<div class="def-hint">دور ' + Q.esc(turn.player.name) + ' دلوقتي. اسمعه، وبعدين يجي دورك.</div>';
+    } else {
+      line = '<div class="def-hint">كل الأدوار خلصت. مستنيين التصويت…</div>';
+    }
     return '' +
       '<div class="qhead"><span class="sticker brick">جولة الدفاع</span><span class="tiny muted" id="clock"></span></div>' +
       '<div class="timer-wrap"><div class="timer-bar" id="tbar"></div></div>' +
-      '<p class="qtext" style="font-size:23px">دافع عن إجابتك في سطر</p>' +
-      '<p class="small muted" style="margin:-8px 0 14px">اكتب حاجة قصيرة ومقنعة. بعد شوية كل واحد يصوّت لأقوى دفاع، وكل صوت = +٥٠ نقطة.</p>' +
+      '<p class="qtext" style="font-size:23px">' + (isMine ? 'دافع عن إجابتك بصوتك' : 'اسمع الدفاعات') + '</p>' +
+      line +
+      (strip ? '<div class="dturns">' + strip + '</div>' : '') +
+      '<p class="small muted" style="margin:4px 0 12px">كل واحد بياخد ٣٠ ثانية يتكلم فيها والقعدة كلها سامعة. بعد كده كل واحد يصوّت لأقوى دفاع، وكل صوت = +٥٠ نقطة.</p>' +
       (mine && mine.defense
-        ? '<div class="def-card"><div class="who">دفاعك</div><div class="txt">' + Q.esc(mine.defense) + '</div></div>' +
-          '<p class="tiny muted center">تقدر تعدله لحد ما الوقت يخلص.</p>'
+        ? '<div class="def-card"><div class="who">دفاعك المكتوب</div><div class="txt">' + Q.esc(mine.defense) + '</div></div>'
         : '') +
-      '<label class="field"><span class="lbl">دفاعك (١٤٠ حرف)</span>' +
+      '<label class="field"><span class="lbl">أو اكتب دفاعك (١٤٠ حرف)</span>' +
         '<textarea id="defInput" maxlength="140" rows="3" placeholder="مثال: عشان محدش يزعل، وأنا اللي هتحمل النتيجة">' + Q.esc(mine && mine.defense ? mine.defense : '') + '</textarea></label>' +
-      '<div class="btn-row"><button class="btn" data-act="def-send">ابعت الدفاع</button>' +
+      '<div class="btn-row"><button class="btn" data-act="def-send">ابعت الدفاع المكتوب</button>' +
       (S.me.isHost ? '<button class="btn ghost sm" data-act="def-skip">اقفل الدفاع وابدأ التصويت</button>' : '') + '</div>' +
-      '<p class="tiny muted center" style="margin-top:12px">' + Q.ar(defs.length) + ' من ' + Q.ar(S.players.length) + ' بعتوا دفاع</p>' +
       board(5);
   };
 
   /* ================= تصويت الدفاع ================= */
   Q.viewDefenseVote = function () {
     var r = S.room;
-    var defs = S.answers.filter(function (a) { return a.round_index === Q.DEF_INDEX && a.defense && a.player_id !== S.me.id; });
     var mineVote = null;
     S.answers.forEach(function (a) { if (a.round_index === Q.DEF_INDEX && a.player_id === S.me.id) mineVote = a.defense_vote_for; });
-    if (!defs.length) return '<div class="wait">محدش كتب دفاع. مستنيين النتيجة…</div>';
-    var cards = defs.map(function (a) {
-      var p = Q.playerById(a.player_id) || { name: 'لاعب', color: 0 };
-      var voted = mineVote === a.player_id;
+    var textOf = {};
+    S.answers.forEach(function (a) { if (a.round_index === Q.DEF_INDEX) textOf[a.player_id] = a.defense || ''; });
+    var defs = S.players.filter(function (p) { return p.player_id !== S.me.id; });
+    if (!defs.length) return '<div class="wait">محدش في القعدة. مستنيين النتيجة…</div>';
+    var cards = defs.map(function (p) {
+      var voted = mineVote === p.player_id;
+      var txt = textOf[p.player_id];
       return '<div class="def-card' + (voted ? ' voted' : '') + '">' +
         '<div class="who"><i class="dot" style="display:inline-block;width:9px;height:9px;border-radius:50%;border:1.5px solid #1B1714;background:' + Q.color(p.color) + ';margin-inline-end:5px"></i>' + Q.esc(p.name) + '</div>' +
-        '<div class="txt">' + Q.esc(a.defense) + '</div>' +
-        '<button class="btn sm ' + (voted ? 'ink' : 'ghost') + '" data-act="vote" data-v="' + a.player_id + '">' + (voted ? 'صوتك هنا' : 'ده أقوى دفاع') + '</button></div>';
+        '<div class="txt">' + (txt ? Q.esc(txt) : '<span class="muted">اتكلم بصوته في الجولة</span>') + '</div>' +
+        '<button class="btn sm ' + (voted ? 'ink' : 'ghost') + '" data-act="vote" data-v="' + p.player_id + '">' + (voted ? 'صوتك هنا' : 'ده أقوى دفاع') + '</button></div>';
     }).join('');
     return '' +
       '<div class="qhead"><span class="sticker brick">تصويت الدفاع</span><span class="tiny muted" id="clock"></span></div>' +
@@ -169,16 +188,17 @@
     var rows = S.answers.filter(function (a) { return a.round_index === Q.DEF_INDEX; });
     var counts = {};
     rows.forEach(function (a) { if (a.defense_vote_for) counts[a.defense_vote_for] = (counts[a.defense_vote_for] || 0) + 1; });
-    var list = rows.filter(function (a) { return a.defense; }).sort(function (a, b) { return (counts[b.player_id] || 0) - (counts[a.player_id] || 0); });
-    var cards = list.map(function (a) {
-      var p = Q.playerById(a.player_id) || { name: 'لاعب', color: 0 };
-      var n = counts[a.player_id] || 0;
+    var textOf = {};
+    rows.forEach(function (a) { textOf[a.player_id] = a.defense || ''; });
+    var list = S.players.slice().sort(function (a, b) { return (counts[b.player_id] || 0) - (counts[a.player_id] || 0); });
+    var cards = list.map(function (p) {
+      var n = counts[p.player_id] || 0;
+      var txt = textOf[p.player_id];
       return '<div class="def-card"><div class="who">' + Q.esc(p.name) + ' · ' + Q.ar(n) + ' صوت' + (n ? ' · +' + Q.ar(n * 50) : '') + '</div>' +
-        '<div class="txt">' + Q.esc(a.defense) + '</div></div>';
+        (txt ? '<div class="txt">' + Q.esc(txt) + '</div>' : '<div class="txt muted">دفاع صوتي</div>') + '</div>';
     }).join('');
     return '<div class="qhead"><span class="sticker brick">نتيجة الدفاع</span><span class="tiny muted" id="clock"></span></div>' +
-      '<div class="timer-wrap"><div class="timer-bar" id="tbar"></div></div>' + (cards || '<p class="muted small">محدش كتب دفاع.</p>') + board(6);
-  };
+      '<div class="timer-wrap"><div class="timer-bar" id="tbar"></div></div>' + (cards || '<p class="muted small">محدش كتب دفاع.</p>') + board(6);  };
 
   /* ================= لو رجع بيك الزمن ================= */
   Q.viewTravel = function () {
@@ -353,7 +373,11 @@
       if (r.status === 'q') { span = r.timer_seconds * 1000; left = Math.max(0, (r.timer_ends_at || 0) - now); }
       else if (r.status === 'reveal') { span = Q.REVEAL_MS; left = Math.max(0, (r.phase_started_at || 0) + Q.REVEAL_MS - now); }
       else if (r.status === 'travel') { span = Q.TRAVEL_MS; left = Math.max(0, (r.phase_started_at || 0) + Q.TRAVEL_MS - now); }
-      else if (r.status === 'defense') { span = Q.DEFENSE_MS; left = Math.max(0, (r.phase_started_at || 0) + Q.DEFENSE_MS - now); }
+      else if (r.status === 'defense') {
+        var tn = Q.defenseTurn();
+        span = Q.DEF_TURN_MS;
+        left = tn && tn.player ? tn.left : Math.max(0, (r.phase_started_at || 0) + Math.max(1, Q.defenseOrder().length) * Q.DEF_TURN_MS - now);
+      }
       else if (r.status === 'defense_vote') { span = Q.VOTE_MS; left = Math.max(0, (r.timer_ends_at || 0) - now); }
       else if (r.status === 'defense_result') { span = Q.DEFRESULT_MS; left = Math.max(0, (r.phase_started_at || 0) + Q.DEFRESULT_MS - now); }
       var frac = span ? Math.max(0, Math.min(1, left / span)) : 0;
@@ -361,7 +385,7 @@
       bar.classList.toggle('low', frac < 0.28);
       if (clock) {
         var secs = Math.ceil(left / 1000);
-        clock.textContent = (r.status === 'q' || r.status === 'defense_vote') ? Q.ar(secs) : '';
+        clock.textContent = (r.status === 'q' || r.status === 'defense_vote' || r.status === 'defense') ? Q.ar(secs) : '';
       }
     }
     frame();
