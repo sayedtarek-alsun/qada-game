@@ -14,6 +14,8 @@
   var searchResults = null;  // نتايج البحث بالاسم [{player_key,name,status,last_seen}]
   var savedName = null;      // الاسم المحفوظ في الحساب (هو اللي بيفضل ثابت)
   var timer = null;
+  var tab = 'me';            // me | friends | req
+  var pending = 0;           // عدد طلبات الصداقة الجاية اللي مستنية
 
   function sb() { return Q.sb; }
   function myKey() {
@@ -28,6 +30,20 @@
     return k;
   }
   A.key = myKey;
+
+  /* ---------- النقطة الحمرا على زرار «حسابي» ---------- */
+  A.pending = function () { return pending; };
+  A.paintBadge = function () {
+    var n = pending;
+    var nodes = document.querySelectorAll('[data-act="account"] .accdot');
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      if (n > 0) { el.hidden = false; el.textContent = Q.ar(n > 9 ? 9 : n) + (n > 9 ? '+' : ''); }
+      else { el.hidden = true; el.textContent = ''; }
+    }
+    var tabdot = document.querySelector('.acctabs .accdot');
+    if (tabdot) { if (n > 0) { tabdot.hidden = false; tabdot.textContent = Q.ar(n); } else tabdot.hidden = true; }
+  };
 
   function myStatus() {
     try { return localStorage.getItem(STATUS_KEY) || 'auto'; } catch (e) { return 'auto'; }
@@ -110,7 +126,7 @@
         };
       });
       var keys = others.map(function (o) { return o.key; });
-      if (!keys.length) { friends = []; ready = true; return []; }
+      if (!keys.length) { friends = []; ready = true; pending = 0; A.paintBadge(); return []; }
       return sb().from('qd_profiles').select('*').in('player_key', keys).then(function (r2) {
         var prof = {};
         (r2.data || []).forEach(function (p) { prof[p.player_key] = p; });
@@ -124,6 +140,8 @@
           };
         });
         ready = true;
+        pending = friends.filter(function (f) { return f.state === 'pending' && f.dir === 'in'; }).length;
+        A.paintBadge();
         return friends;
       });
     }).catch(function () { ready = false; return []; });
@@ -187,9 +205,13 @@
   };
 
   A.invite = function (key) {
-    if (!Q.S.room) { toast('انت مش في قعدة دلوقتي'); return; }
+    if (!Q.S.room || !Q.S.room.code) { toast('انت مش في قعدة دلوقتي. اعمل «كود جديد» الأول'); return; }
     var link = location.origin + location.pathname + '#' + Q.S.room.code;
-    if (navigator.clipboard) navigator.clipboard.writeText(link).then(function () { toast('اتنسخ لينك الدعوة، ابعته لصاحبك'); });
+    if (navigator.share) {
+      navigator.share({ title: 'قعدة', text: 'تعالى القعدة على قعدة', url: link }).catch(function () {});
+      return;
+    }
+    if (navigator.clipboard) navigator.clipboard.writeText('تعالى القعدة: ' + link).then(function () { toast('اتنسخ لينك الدعوة، ابعته لصاحبك'); });
     else toast(link, 5000);
   };
 
@@ -218,6 +240,8 @@
       else if (act === 'accept') A.accept(v);
       else if (act === 'decline') A.decline(v);
       else if (act === 'invite') A.invite(v);
+      else if (act === 'msg') { A.close(); if (Q.QChat && Q.QChat.dm) Q.QChat.dm(v, t.getAttribute('data-n') || ''); }
+      else if (act === 'tab') { tab = v || 'me'; render(); }
     });
   }
 
@@ -230,61 +254,76 @@
     return Q.ar(Math.floor(d / 86400)) + ' يوم';
   }
 
+  function rowBtns(f) {
+    var inRoom = !!(Q.S.room && Q.S.room.code);
+    return '<span class="accbtns">' +
+      '<button class="btn ghost sm" data-acc="msg" data-v="' + Q.esc(f.key) + '" data-n="' + Q.esc(f.name) + '">رسالة</button>' +
+      (inRoom ? '<button class="btn sm" data-acc="invite" data-v="' + Q.esc(f.key) + '">دعوة</button>' : '') +
+      '</span>';
+  }
+
   function render() {
     build();
-    if (panel.style.display === 'none') return;
+    if (panel.style.display === 'none') { A.paintBadge(); return; }
     var me = myKey();
     var accepted = friends.filter(function (f) { return f.state === 'accepted'; });
     var incoming = friends.filter(function (f) { return f.state === 'pending' && f.dir === 'in'; });
     var outgoing = friends.filter(function (f) { return f.state === 'pending' && f.dir === 'out'; });
+    pending = incoming.length;
 
     var body = '';
     if (ready === false) {
       body = '<div class="err">الحسابات والأصدقاء محتاجين تشغيل ملف <b>schema-players.sql</b> في سوبابيز مرة واحدة. اللعب نفسه شغال عادي.</div>';
-    } else {
-      var list = accepted.map(function (f) {
-        var live = f.status === 'in_room' ? 'في قعدة' : statusLabel(f.status);
-        return '<div class="accrow"><span><b>' + Q.esc(f.name) + '</b><i class="accst ' + f.status + '"></i>' + Q.esc(live) +
-          '<span class="tiny muted"> · ' + Q.esc(ago(f.last_seen)) + '</span></span>' +
-          (f.room_code ? '<button class="btn sm" data-acc="invite" data-v="' + Q.esc(f.key) + '">دعوة</button>' : '') +
-          '</div>';
-      }).join('');
-      var inc = incoming.map(function (f) {
-        return '<div class="accrow"><span><b>' + Q.esc(f.name) + '</b><span class="tiny muted"> عايز يبقى صاحبك</span></span>' +
-          '<span><button class="btn sm" data-acc="accept" data-v="' + Q.esc(f.key) + '">اقبل</button>' +
-          '<button class="btn ghost sm" data-acc="decline" data-v="' + Q.esc(f.key) + '">لا</button></span></div>';
-      }).join('');
-      var out = outgoing.map(function (f) {
-        return '<div class="accrow"><span><b>' + Q.esc(f.name) + '</b><span class="tiny muted"> مستني قبول</span></span></div>';
-      }).join('');
-      body = '<div class="accid"><span class="acckey" id="accKey">' + Q.esc(me) + '</span>' +
+    } else if (tab === 'me') {
+      body =
+        '<div class="accid"><span class="acckey" id="accKey">' + Q.esc(me) + '</span>' +
           '<button class="btn ghost sm" data-acc="copy">انسخ كودك</button></div>' +
         '<label class="field"><span class="lbl">اسمك في اللعبة</span>' +
           '<input id="accName" type="text" maxlength="14" value="' + Q.esc(A.name()) + '" autocomplete="off"></label>' +
         '<div class="btn-row"><button class="btn" data-acc="savename">احفظ الاسم</button></div>' +
-        '<p class="tiny muted" style="margin:-4px 2px 10px">الاسم ده هو اللي بيتحفظ في حسابك، وهو اللي بيدور عليه أصحابك. مش بيتغير مع كل قعدة.</p>' +
+        '<p class="tiny muted" style="margin:-4px 2px 10px">الاسم ده بيتحفظ في حسابك، وهو اللي بيدور عليه أصحابك. مش بيتغير مع كل قعدة.</p>' +
         '<div class="setting"><span class="lbl">حالتك</span><div class="seg">' +
           [['auto', 'تلقائي'], ['busy', 'مشغول'], ['away', 'مش موجود']].map(function (x) {
             return '<button data-acc="status" data-v="' + x[0] + '" aria-pressed="' + (myStatus() === x[0]) + '">' + x[1] + '</button>';
           }).join('') +
-        '</div><p class="tiny muted" style="margin:6px 2px 0">حالتك دلوقتي: ' + statusLabel(effectiveStatus()) + '</p></div>' +
+        '</div><p class="tiny muted" style="margin:6px 2px 0">حالتك دلوقتي: ' + statusLabel(effectiveStatus()) + '</p></div>';
+    } else if (tab === 'friends') {
+      body =
         '<label class="field"><span class="lbl">ضيف صاحب بالاسم أو بالكود</span>' +
           '<input id="accAdd" type="text" placeholder="اسم اللاعب أو QD-7X4K" autocomplete="off" spellcheck="false"></label>' +
         '<div class="btn-row"><button class="btn" data-acc="add">دوّر وابعت طلب</button></div>' +
-        (searchResults ? '<h3 style="font-size:15px;margin-top:14px">نتايج البحث</h3>' +
+        (searchResults ? '<h3 class="accH">نتايج البحث</h3>' +
           (searchResults.length ? searchResults.map(function (p) {
             return '<div class="accrow"><span><b>' + Q.esc(p.name) + '</b>' +
               '<span class="tiny muted" style="display:block">' + Q.esc(p.player_key) + ' · آخر ظهور ' + Q.esc(ago(p.last_seen)) + '</span></span>' +
               '<button class="btn sm" data-acc="ask" data-v="' + Q.esc(p.player_key) + '">ابعت طلب</button></div>';
-          }).join('') : '<p class="small muted">مفيش لاعب بالاسم ده. اتأكد من الاسم أو جرّب تكتب كوده QD-XXXX.</p>') : '') +
-        (inc ? '<h3 style="font-size:15px;margin-top:14px">طلبات جات لك</h3>' + inc : '') +
-        (accepted.length ? '<h3 style="font-size:15px;margin-top:14px">أصحابك</h3>' + list : '<p class="small muted" style="margin-top:12px">لسه مفيش أصحاب.</p>') +
-        (out ? '<h3 style="font-size:15px;margin-top:14px">طلبات بعتها</h3>' + out : '');
+          }).join('') : '<p class="small muted">مفيش لاعب بالاسم ده. اتأكد من الاسم أو جرّب كوده QD-XXXX.</p>') : '') +
+        (accepted.length ? '<h3 class="accH">أصحابك (' + Q.ar(accepted.length) + ')</h3>' +
+          accepted.map(function (f) {
+            var live = f.status === 'in_room' ? 'في قعدة' : statusLabel(f.status);
+            return '<div class="accrow"><span><b>' + Q.esc(f.name) + '</b><i class="accst ' + f.status + '"></i>' + Q.esc(live) +
+              '<span class="tiny muted"> · ' + Q.esc(ago(f.last_seen)) + '</span></span>' + rowBtns(f) + '</div>';
+          }).join('') : '<p class="small muted">لسه مفيش أصحاب. ابعت طلب بالاسم أو بالكود من فوق.</p>') +
+        (outgoing.length ? '<h3 class="accH">طلبات بعتها</h3>' + outgoing.map(function (f) {
+          return '<div class="accrow"><span><b>' + Q.esc(f.name) + '</b><span class="tiny muted"> مستني قبول</span></span></div>';
+        }).join('') : '');
+    } else {
+      body = incoming.length ? incoming.map(function (f) {
+          return '<div class="accrow"><span><b>' + Q.esc(f.name) + '</b><span class="tiny muted" style="display:block">عايز يبقى صاحبك · ' + Q.esc(ago(f.last_seen)) + '</span></span>' +
+            '<span class="accbtns"><button class="btn sm" data-acc="accept" data-v="' + Q.esc(f.key) + '">اقبل</button>' +
+            '<button class="btn ghost sm" data-acc="decline" data-v="' + Q.esc(f.key) + '">لا</button></span></div>';
+        }).join('') : '<p class="small muted">مفيش طلبات جديدة.</p>';
     }
 
     panel.innerHTML = '<div class="sheet accsheet">' +
-      '<div class="accHead"><h3>حسابي</h3><button class="chatx" data-acc="close" aria-label="اقفل">×</button></div>' +
-      body + '</div>';
+      '<div class="acctop"><h3>حسابي</h3><button class="chatx" data-acc="close" aria-label="اقفل">×</button></div>' +
+      '<div class="acctabs">' +
+        '<button data-acc="tab" data-v="me" aria-pressed="' + (tab === 'me') + '">حسابي</button>' +
+        '<button data-acc="tab" data-v="friends" aria-pressed="' + (tab === 'friends') + '">أصحابي</button>' +
+        '<button data-acc="tab" data-v="req" aria-pressed="' + (tab === 'req') + '">الطلبات<i class="accdot" hidden></i></button>' +
+      '</div>' +
+      '<div class="accbody">' + body + '</div></div>';
+    A.paintBadge();
   }
 
   A.open = function () {
@@ -302,5 +341,10 @@
 
   /* ---------- نبضة الحالة ---------- */
   A.heartbeat = function () { A.push(); };
+  // فحص الطلبات من برة «حسابي» كل ١٢ ثانية عشان النقطة تبان في أي وقت
+  setInterval(function () {
+    if (!Q.S.me || !Q.S.me.name) return;
+    loadFriends().then(function () { A.paintBadge(); });
+  }, 12000);
   setInterval(function () { if (Q.S.me.name) A.push(); }, 45000);
 })();
