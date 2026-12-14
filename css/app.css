@@ -379,3 +379,54 @@ input.code-input{
 .muted{color:var(--ink60)}
 input[type=text]::placeholder,textarea::placeholder{color:rgba(240,237,255,.62)}
 .opt{font-weight:700}
+
+/* ===== الصوت الحي ===== */
+.voicebar{
+  position:fixed;inset-inline:0;bottom:0;z-index:60;
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  padding:10px 14px calc(10px + env(safe-area-inset-bottom));
+  background:rgba(12,10,34,.86);
+  border-top:1px solid var(--line);
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+}
+.voicebar .vbtn{
+  display:inline-flex;align-items:center;gap:8px;
+  min-height:42px;padding:0 16px;border-radius:999px;cursor:pointer;
+  font-family:var(--display);font-weight:700;font-size:14.5px;color:var(--ink);
+  background:linear-gradient(180deg,rgba(124,92,252,.28),rgba(108,75,244,.16));
+  border:1px solid var(--line2);box-shadow:0 6px 18px rgba(0,0,0,.35);
+}
+.voicebar .vbtn:active{transform:translateY(1px)}
+.voicebar .vbtn.ghost{background:rgba(255,255,255,.05)}
+.voicebar .vbtn.live{border-color:rgba(59,214,168,.55);background:linear-gradient(180deg,rgba(59,214,168,.24),rgba(59,214,168,.1))}
+.voicebar .vico{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.35);box-shadow:0 0 0 0 rgba(59,214,168,.5)}
+.voicebar .vico.on{background:var(--good);animation:vpulse 1.6s infinite}
+@keyframes vpulse{0%{box-shadow:0 0 0 0 rgba(59,214,168,.45)}70%{box-shadow:0 0 0 9px rgba(59,214,168,0)}100%{box-shadow:0 0 0 0 rgba(59,214,168,0)}}
+.voicebar .vwho{display:flex;gap:6px;flex-wrap:wrap;flex:1 1 auto;min-width:0}
+.vchip{
+  display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600;
+  padding:4px 10px;border-radius:999px;border:1px solid var(--line);
+  background:rgba(255,255,255,.04);color:var(--ink60);transition:border-color .15s,background .15s
+}
+.vchip.off{opacity:.55}
+.vchip .vdot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.vchip .vmute{font-size:11px;font-weight:700;color:var(--ink35);opacity:.8}
+.vchip.talk{border-color:rgba(59,214,168,.7);background:rgba(59,214,168,.16);color:var(--ink)}
+body.hasvoice .poster{padding-bottom:74px}
+
+/* شاشة الدفاع الصوتي */
+.dturns{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 8px}
+.dturn{font-size:12.5px;font-weight:700;padding:4px 10px;border-radius:999px;border:1px solid var(--line);color:var(--ink35);background:rgba(255,255,255,.03)}
+.dturn.done{opacity:.5;text-decoration:line-through}
+.dturn.now{border-color:var(--gold);color:var(--gold2);background:rgba(245,194,75,.12)}
+.def-live{
+  display:flex;align-items:center;gap:9px;font-family:var(--display);font-weight:800;font-size:16px;
+  padding:12px 14px;border-radius:16px;margin:0 0 10px;
+  background:linear-gradient(180deg,rgba(59,214,168,.18),rgba(59,214,168,.07));
+  border:1px solid rgba(59,214,168,.45);color:#CFFBEE
+}
+.def-live .livedot{width:10px;height:10px;border-radius:50%;background:var(--good);animation:vpulse 1.4s infinite}
+.def-hint{
+  font-size:14.5px;font-weight:600;padding:10px 14px;border-radius:14px;margin:0 0 10px;
+  background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--ink60)
+}
