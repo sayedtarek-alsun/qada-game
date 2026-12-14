@@ -12,6 +12,7 @@
   var panel = null;
   var friends = [];      // [{key,name,state,status,last_seen,dir}]
   var searchResults = null;  // نتايج البحث بالاسم [{player_key,name,status,last_seen}]
+  var savedName = null;      // الاسم المحفوظ في الحساب (هو اللي بيفضل ثابت)
   var timer = null;
 
   function sb() { return Q.sb; }
@@ -48,8 +49,40 @@
   A.statusLabel = statusLabel;
 
   /* ---------- تحديث حالتي على السيرفر ---------- */
+  // الاسم المحفوظ في الحساب هو المرجع، ومش بيتغير مع كل قعدة
+  A.name = function () {
+    return savedName || (Q.S.me && Q.S.me.name) || Q.lastName() || '';
+  };
+  A.loadName = function () {
+    return sb().from('qd_profiles').select('name').eq('player_key', myKey()).maybeSingle().then(function (r) {
+      if (r && r.data && r.data.name) {
+        savedName = r.data.name;
+        try { localStorage.setItem('qada.name', savedName); } catch (e) {}
+        if (Q.S && Q.S.me) Q.S.me.name = savedName;
+      }
+      return savedName;
+    }).catch(function () { return savedName; });
+  };
+  A.saveName = function (raw) {
+    var n = String(raw || '').trim().replace(/\s+/g, ' ');
+    if (n.length < 2) { toast('الاسم لازم يكون حرفين على الأقل'); return Promise.resolve(false); }
+    if (n.length > 14) { toast('الاسم أطول من ١٤ حرف'); return Promise.resolve(false); }
+    savedName = n;
+    try { localStorage.setItem('qada.name', n); } catch (e) {}
+    if (Q.S && Q.S.me) Q.S.me.name = n;
+    return sb().from('qd_profiles').upsert({
+      player_key: myKey(), name: n, status: effectiveStatus(),
+      room_code: (Q.S.room && Q.S.room.code) || null, last_seen: new Date().toISOString()
+    }, { onConflict: 'player_key' }).then(function (r) {
+      if (r.error) { toast('مش عارف أحفظ الاسم دلوقتي، جرّب تاني'); return false; }
+      toast('اسمك بقى ' + n);
+      render();
+      return true;
+    }).catch(function () { toast('مش عارف أحفظ الاسم دلوقتي، جرّب تاني'); return false; });
+  };
+
   A.push = function () {
-    var name = (Q.S.me.name || Q.lastName() || '').trim();
+    var name = String(A.name() || '').trim();
     if (!name) return Promise.resolve();
     var row = {
       player_key: myKey(), name: name, status: effectiveStatus(),
@@ -57,7 +90,9 @@
     };
     return sb().from('qd_profiles').upsert(row, { onConflict: 'player_key' }).then(function (r) {
       if (r.error) { ready = false; return false; }
-      ready = true; return true;
+      ready = true;
+      if (!savedName) { savedName = name; try { localStorage.setItem('qada.name', name); } catch (e) {} }
+      return true;
     }).catch(function () { ready = false; return false; });
   };
 
@@ -179,6 +214,7 @@
         A.addFriend(inp ? inp.value : '').then(function () { if (inp) inp.value = ''; });
       }
       else if (act === 'ask') sendByKey(v);
+      else if (act === 'savename') { var ni = document.getElementById('accName'); A.saveName(ni ? ni.value : ''); }
       else if (act === 'accept') A.accept(v);
       else if (act === 'decline') A.decline(v);
       else if (act === 'invite') A.invite(v);
@@ -223,6 +259,10 @@
       }).join('');
       body = '<div class="accid"><span class="acckey" id="accKey">' + Q.esc(me) + '</span>' +
           '<button class="btn ghost sm" data-acc="copy">انسخ كودك</button></div>' +
+        '<label class="field"><span class="lbl">اسمك في اللعبة</span>' +
+          '<input id="accName" type="text" maxlength="14" value="' + Q.esc(A.name()) + '" autocomplete="off"></label>' +
+        '<div class="btn-row"><button class="btn" data-acc="savename">احفظ الاسم</button></div>' +
+        '<p class="tiny muted" style="margin:-4px 2px 10px">الاسم ده هو اللي بيتحفظ في حسابك، وهو اللي بيدور عليه أصحابك. مش بيتغير مع كل قعدة.</p>' +
         '<div class="setting"><span class="lbl">حالتك</span><div class="seg">' +
           [['auto', 'تلقائي'], ['busy', 'مشغول'], ['away', 'مش موجود']].map(function (x) {
             return '<button data-acc="status" data-v="' + x[0] + '" aria-pressed="' + (myStatus() === x[0]) + '">' + x[1] + '</button>';
@@ -251,7 +291,7 @@
     build();
     panel.style.display = 'flex';
     render();
-    A.push().then(function () { return loadFriends(); }).then(render);
+    A.loadName().then(function () { return A.push(); }).then(function () { return loadFriends(); }).then(render);
     if (timer) clearInterval(timer);
     timer = setInterval(function () { loadFriends().then(render); }, 15000);
   };
