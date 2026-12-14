@@ -4,6 +4,7 @@
 (function () {
   var Q = window.Q;
   var D = Q.DM = {};
+  var lastBoardLen = 0;
 
   function r() { return Q.S.room; }
   function st() { return (r() && r().questions && !Array.isArray(r().questions)) ? r().questions : null; }
@@ -222,131 +223,120 @@
   };
 
   /* ============ العرض ============ */
-  var CW = 72, CH = 38, GAP = 8, PER_ROW = 5;
-  function pipDotsSVG(cx, cy, halfW, halfH, n) {
+  var TW = 76, TH = 40, GAPX = 5, GAPY = 6, PER_ROW = 4, THICK = 6;
+  function jitter(i) { return ((Math.sin(i * 12.9898) * 43758.5453) % 1); }   // عشوائي ثابت لكل قطعة
+
+  function pipSVG(cx, cy, halfW, halfH, n, idp) {
     var pos = {
       0: [],
       1: [[0.5, 0.5]],
-      2: [[0.28, 0.26], [0.72, 0.74]],
-      3: [[0.26, 0.24], [0.5, 0.5], [0.74, 0.76]],
-      4: [[0.28, 0.26], [0.72, 0.26], [0.28, 0.74], [0.72, 0.74]],
-      5: [[0.26, 0.24], [0.74, 0.24], [0.5, 0.5], [0.26, 0.76], [0.74, 0.76]],
-      6: [[0.26, 0.2], [0.74, 0.2], [0.26, 0.5], [0.74, 0.5], [0.26, 0.8], [0.74, 0.8]]
+      2: [[0.26, 0.24], [0.74, 0.76]],
+      3: [[0.24, 0.22], [0.5, 0.5], [0.76, 0.78]],
+      4: [[0.26, 0.24], [0.74, 0.24], [0.26, 0.76], [0.74, 0.76]],
+      5: [[0.24, 0.22], [0.76, 0.22], [0.5, 0.5], [0.24, 0.78], [0.76, 0.78]],
+      6: [[0.26, 0.18], [0.74, 0.18], [0.26, 0.5], [0.74, 0.5], [0.26, 0.82], [0.74, 0.82]]
     }[n] || [];
     var r = Math.min(halfW, halfH) * 0.155;
     return pos.map(function (q) {
-      return '<circle cx="' + (cx - halfW + 2 * halfW * q[0]).toFixed(1) + '" cy="' + (cy - halfH + 2 * halfH * q[1]).toFixed(1) + '" r="' + r.toFixed(1) + '" fill="#231E4B"/>';
+      var x = (cx - halfW + 2 * halfW * q[0]).toFixed(1);
+      var y = (cy - halfH + 2 * halfH * q[1]).toFixed(1);
+      return '<circle cx="' + x + '" cy="' + y + '" r="' + r.toFixed(1) + '" fill="url(#pipG)"/>' +
+             '<circle cx="' + x + '" cy="' + (y - r * 0.22) + '" r="' + (r * 0.55).toFixed(1) + '" fill="rgba(255,255,255,.16)"/>';
     }).join('');
   }
 
-  function tileSVG(x, y, a, b, opts) {
+  // قطعة واحدة بعمق: وش + حرف جانبي + ظل + لمعة
+  function tile3D(cx, cy, a, b, rot, opts) {
     opts = opts || {};
-    var w = CW, h = CH;
-    var flip = !!opts.flip;                       // نعرض الترتيب معكوس عشان السلسلة تفضل متصلة
-    var halfA = flip ? b : a, halfB = flip ? a : b;
-    var g = '<g transform="translate(' + x + ',' + y + ')" class="dtileSvg' + (opts.hot ? ' hot' : '') + '">' +
-      '<rect x="0" y="0" width="' + w + '" height="' + h + '" rx="6" fill="url(#ivory)" stroke="' + (opts.hot ? '#F5C24B' : 'rgba(255,255,255,.55)') + '" stroke-width="' + (opts.hot ? 2 : 1) + '"/>' +
-      '<line x1="' + (w / 2) + '" y1="3" x2="' + (w / 2) + '" y2="' + (h - 3) + '" stroke="#B9B0DE" stroke-width="1"/>' +
-      pipDotsSVG(w * 0.25, h / 2, w * 0.22, h * 0.36, halfA) +
-      pipDotsSVG(w * 0.75, h / 2, w * 0.22, h * 0.36, halfB) +
-      '</g>';
+    var w = opts.vertical ? TH : TW, h = opts.vertical ? TW : TH;
+    var x = -w / 2, y = -h / 2;
+    var g = '<g transform="translate(' + cx.toFixed(1) + ',' + cy.toFixed(1) + ') rotate(' + rot.toFixed(1) + ')">';
+    // ظل
+    g += '<rect x="' + (x + 2) + '" y="' + (y + THICK + 3) + '" width="' + w + '" height="' + h + '" rx="6" fill="rgba(0,0,0,.5)" filter="url(#soft)"/>';
+    // حرف جانبي
+    g += '<rect x="' + x + '" y="' + (y + THICK) + '" width="' + w + '" height="' + h + '" rx="6" fill="url(#sideG)"/>';
+    // الوش
+    g += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="6" fill="url(#ivoryG)" stroke="rgba(255,255,255,.65)" stroke-width=".8"/>';
+    // لمعة خفيفة أعلى الوش
+    g += '<rect x="' + (x + 2) + '" y="' + (y + 1.5) + '" width="' + (w - 4) + '" height="' + (h * 0.32) + '" rx="5" fill="url(#sheenG)"/>';
+    // الخط الفاصل + النقط
+    if (opts.vertical) {
+      g += '<line x1="4" y1="0" x2="' + (w - 4) + '" y2="0" stroke="#A79CD6" stroke-width="1"/>';
+      g += pipSVG(0, -h * 0.25, w * 0.3, h * 0.16, a) + pipSVG(0, h * 0.25, w * 0.3, h * 0.16, b);
+    } else {
+      g += '<line x1="0" y1="4" x2="0" y2="' + (h - 4) + '" stroke="#A79CD6" stroke-width="1"/>';
+      g += pipSVG(-w * 0.25, 0, w * 0.16, h * 0.3, a) + pipSVG(w * 0.25, 0, w * 0.16, h * 0.3, b);
+    }
+    if (opts.hot) g += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="6" fill="none" stroke="#F5C24B" stroke-width="2"/>';
+    g += '</g>';
     return g;
   }
 
-  function boardSVG(state) {
-    var n = state.board.length;
-    var rows = Math.max(1, Math.ceil(n / PER_ROW));
-    var W = PER_ROW * (CW + GAP), H = rows * (CH + GAP);
-    var out = '';
+  function boardLayout(n) {
+    // مسار بيلف: صف أفقي، وبعده قطعة رأسية عند الطرف، وبعدها صف راجع بالعكس
+    var cells = [];
+    var per = PER_ROW;
     for (var i = 0; i < n; i++) {
-      var row = Math.floor(i / PER_ROW), col = i % PER_ROW;
-      var rev = row % 2 === 1;                    // الصفوف الفردية بتمشي بالعكس = الصف بيلف
-      var cx = rev ? (PER_ROW - 1 - col) : col;
-      var t = state.board[i];
-      out += tileSVG(cx * (CW + GAP) + 2, row * (CH + GAP) + 2, t.a, t.b, { flip: rev, hot: i === n - 1 });
+      var row = Math.floor(i / (per + 1));
+      var k = i % (per + 1);
+      var rev = row % 2 === 1;
+      var rowY = row * (TH + TW + GAPY * 2);
+      if (k < per) {
+        var col = rev ? (per - 1 - k) : k;
+        cells.push({ x: col * (TW + GAPX) + TW / 2, y: rowY + TH / 2, vertical: false });
+      } else {
+        var xv = rev ? -TH / 2 - 4 : per * (TW + GAPX) - GAPX + TH / 2 + 4;
+        cells.push({ x: xv, y: rowY + TH + GAPY + TW / 2, vertical: true });
+      }
     }
-    return '<svg class="dsvg" viewBox="0 0 ' + (W + 4) + ' ' + (H + 4) + '" width="' + (W + 4) + '" height="' + (H + 4) + '" preserveAspectRatio="xMidYMin meet">' +
-      '<defs><linearGradient id="ivory" x1="0" y1="0" x2="0" y2="1">' +
-      '<stop offset="0" stop-color="#F3EEFF"/><stop offset="1" stop-color="#CFC6F2"/></linearGradient></defs>' + out + '</svg>';
+    var minX = 0, maxX = 0, maxY = 0;
+    cells.forEach(function (c) {
+      var w2 = c.vertical ? TH : TW, h2 = c.vertical ? TW : TH;
+      minX = Math.min(minX, c.x - w2 / 2); maxX = Math.max(maxX, c.x + w2 / 2);
+      maxY = Math.max(maxY, c.y + h2 / 2 + THICK + 6);
+    });
+    return { cells: cells, minX: minX, maxX: maxX, maxY: maxY };
+  }
+
+  function boardSVG(state) {
+    var L = boardLayout(state.board.length);
+    var pad = 10;
+    var W = (L.maxX - L.minX) + pad * 2, H = L.maxY + pad * 2;
+    var out = '';
+    state.board.forEach(function (t, i) {
+      var c = L.cells[i];
+      var r = (jitter(i) * 2 - 1) * 4.5;                  // ميل عشوائي ±4.5 درجة
+      var dx = (jitter(i + 7) * 2 - 1) * 1.8;
+      var dy = (jitter(i + 13) * 2 - 1) * 1.8;
+      out += tile3D(c.x - L.minX + pad + dx, c.y + pad + dy, t.a, t.b, r, {
+        vertical: c.vertical, hot: i === state.board.length - 1
+      });
+    });
+    return '<svg class="dsvg" viewBox="0 0 ' + W.toFixed(0) + ' ' + H.toFixed(0) + '" width="' + W.toFixed(0) + '" height="' + H.toFixed(0) + '" preserveAspectRatio="xMidYMin meet">' +
+      '<defs>' +
+      '<linearGradient id="ivoryG" x1="0" y1="0" x2="0.25" y2="1"><stop offset="0" stop-color="#FFFCF2"/><stop offset="0.55" stop-color="#F1E9DA"/><stop offset="1" stop-color="#D9CDBA"/></linearGradient>' +
+      '<linearGradient id="sideG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#CBBFA9"/><stop offset="1" stop-color="#9C8F7A"/></linearGradient>' +
+      '<linearGradient id="sheenG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(255,255,255,.55)"/><stop offset="1" stop-color="rgba(255,255,255,0)"/></linearGradient>' +
+      '<radialGradient id="pipG" cx="0.4" cy="0.35" r="0.75"><stop offset="0" stop-color="#0B0820"/><stop offset="0.7" stop-color="#1B1440"/><stop offset="1" stop-color="#3A2F66"/></radialGradient>' +
+      '<filter id="soft" x="-30%" y="-30%" width="180%" height="180%"><feGaussianBlur stdDeviation="2.4"/></filter>' +
+      '</defs>' + out + '</svg>';
   }
 
   function handTile(a, b, cls) {
-    return '<svg class="dtileSvg' + (cls ? ' ' + cls : '') + '" viewBox="0 0 ' + CW + ' ' + CH + '" width="' + CW + '" height="' + CH + '">' +
-      '<rect x="0" y="0" width="' + CW + '" height="' + CH + '" rx="6" fill="url(#ivoryH)" stroke="rgba(255,255,255,.55)" stroke-width="1"/>' +
-      '<line x1="' + (CW / 2) + '" y1="3" x2="' + (CW / 2) + '" y2="' + (CH - 3) + '" stroke="#B9B0DE" stroke-width="1"/>' +
-      pipDotsSVG(CW * 0.25, CH / 2, CW * 0.22, CH * 0.36, a) +
-      pipDotsSVG(CW * 0.75, CH / 2, CW * 0.22, CH * 0.36, b) + '</svg>';
+    var rot = (jitter(a * 7 + b) * 2 - 1) * 3;
+    return '<svg class="dtileSvg' + (cls ? ' ' + cls : '') + '" viewBox="0 0 ' + (TW + 12) + ' ' + (TH + 14) + '" width="' + (TW + 12) + '" height="' + (TH + 14) + '">' +
+      '<defs>' +
+      '<linearGradient id="hv' + a + b + '" x1="0" y1="0" x2="0.2" y2="1"><stop offset="0" stop-color="#FFFCF2"/><stop offset="1" stop-color="#DCD1BE"/></linearGradient>' +
+      '<radialGradient id="hp' + a + b + '" cx="0.4" cy="0.35" r="0.75"><stop offset="0" stop-color="#0B0820"/><stop offset="1" stop-color="#3A2F66"/></radialGradient>' +
+      '</defs>' +
+      '<g transform="translate(' + (TW / 2 + 6) + ',' + (TH / 2 + 6) + ') rotate(' + rot.toFixed(1) + ')">' +
+      '<rect x="' + (-TW / 2 + 1) + '" y="' + (-TH / 2 + THICK) + '" width="' + TW + '" height="' + TH + '" rx="6" fill="url(#sideG)"/>' +
+      '<rect x="' + (-TW / 2) + '" y="' + (-TH / 2) + '" width="' + TW + '" height="' + TH + '" rx="6" fill="url(#hv' + a + b + ')" stroke="rgba(255,255,255,.6)" stroke-width=".8"/>' +
+      '<line x1="0" y1="' + (-TH / 2 + 4) + '" x2="0" y2="' + (TH / 2 - 4) + '" stroke="#A79CD6" stroke-width="1"/>' +
+      pipSVG(-TW * 0.25, 0, TW * 0.16, TH * 0.3, a).replace(/url\(#pipG\)/g, 'url(#hp' + a + b + ')') +
+      pipSVG(TW * 0.25, 0, TW * 0.16, TH * 0.3, b).replace(/url\(#pipG\)/g, 'url(#hp' + a + b + ')') +
+      '</g></svg>';
   }
-
-  D.view = function () {
-    var state = st();
-    if (!state) return '<div class="wait">بنوزّع القطع…</div>';
-    var o = order();
-    var cur = o[state.turn % o.length] || {};
-    var myHand = state.hands[me()] || [];
-    var myTurn = cur.player_id === me() && !state.over;
-    var key = (state.round || 1) + ':' + state.turn + ':' + (state.over ? 'x' : '');
-    if (key !== lastTurnKey) {
-      lastTurnKey = key;
-      if (myTurn && Q.beep) Q.beep(true);
-      else if (!state.over && Q.beep) Q.beep(false);
-    }
-    var others = o.filter(function (p) { return p.player_id !== me(); });
-
-    var opp = others.map(function (p) {
-      var n2 = (state.hands[p.player_id] || []).length;
-      return '<span class="vchip' + (p.player_id === cur.player_id ? ' talk' : '') + '">' + Q.esc(p.name) + ' · ' + Q.ar(n2) + ' قطعة</span>';
-    }).join('');
-
-    var handHTML = myHand.map(function (t, i) {
-      var sides = playableSides(t, state.left, state.right);
-      var can = myTurn && sides.length;
-      var cls = can ? 'can' : (myTurn ? 'no' : '');
-      var inner = handTile(t[0], t[1]);
-      if (can && sides.length > 1) {
-        return '<span class="dwrap">' + inner +
-          '<button class="btn sm dside" data-act="dm-play" data-v="' + i + '" data-s="left">شمال</button>' +
-          '<button class="btn sm dside" data-act="dm-play" data-v="' + i + '" data-s="right">يمين</button></span>';
-      }
-      if (can) return '<button class="dbtn" data-act="dm-play" data-v="' + i + '">' + inner + '</button>';
-      return '<span class="dwrap">' + inner + '</span>';
-    }).join('');
-
-    var controls = '';
-    if (!state.over) {
-      if (myTurn) {
-        var has = canPlay(myHand, state.left, state.right);
-        controls = '<div class="btn-row">' +
-          (has ? '<span class="tiny muted">دوس على قطعة تنزّلها على الطرف المطابق</span>'
-               : (state.boneyard.length ? '<button class="btn" data-act="dm-draw">اسحب من المخزن</button>'
-                                        : '<button class="btn" data-act="dm-pass">عدّي</button>')) +
-          '</div>';
-      } else {
-        controls = '<p class="small muted center">دور ' + Q.esc(cur.name || '') + '…</p>';
-      }
-    } else {
-      var w = Q.playerById(state.winner) || { name: 'لاعب' };
-      controls = '<div class="board"><h3>خلصت الجولة</h3>' +
-        '<p class="small">' + Q.esc(w.name) + ' كسب' + (state.gain ? ' و+ ' + Q.ar(state.gain) + ' نقطة' : '') + '</p></div>' +
-        '<div class="btn-row">' +
-        (state.round < (r().rounds || 3) ? '<button class="btn" data-act="dm-next-round">جولة جديدة</button>' : '') +
-        '<button class="btn ghost" data-act="dm-restart">نلعب تاني من الأول</button></div>';
-    }
-
-    return '<div class="qhead"><span class="sticker brick">دومينو · جولة ' + Q.ar(state.round || 1) + '</span>' +
-      '<span class="tiny muted">' + Q.ar(state.boneyard.length) + ' في المخزن</span></div>' +
-      '<div class="dtable"><div class="dends">' +
-        '<span class="dend">' + Q.ar(state.left) + '</span>' +
-        '<span class="dtips tiny">' + (state.blocked ? 'الطاولة اتقفلت' : (state.over ? 'خلصت' : 'الدور: ' + Q.esc(cur.name || ''))) + '</span>' +
-        '<span class="dend">' + Q.ar(state.right) + '</span></div>' +
-        '<div class="dboardwrap">' + boardSVG(state) + '</div>' +
-      '</div>' +
-      '<div class="dwho">' + opp + '</div>' +
-      '<h3 style="font-size:15px;margin:6px 0 4px">قطعك (' + Q.ar(myHand.length) + ')</h3>' +
-      '<div class="dhand">' + (handHTML || '<span class="small muted">مفيش قطع</span>') + '</div>' +
-      controls +
-      '<p class="tiny muted center" style="margin-top:10px">' + Q.esc((state.log || []).slice(-1)[0] || '') + '</p>';
-  };
 
   var lastTurnKey = '';
 })();
