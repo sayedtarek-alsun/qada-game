@@ -80,14 +80,15 @@
   }
 
   /* ---------- الأقران (perfect negotiation) ---------- */
-  var RTC_CFG = {
-    iceServers: [
-      { urls: 'stun:stun.l.google.com:19302' },
-      { urls: 'stun:stun1.l.google.com:19302' }
-    ],
-    iceCandidatePoolSize: 2,
-    bundlePolicy: 'max-bundle'
-  };
+  function iceConfig() {
+    var t = window.QADA_TURN;
+    var servers = (t && t.enabled !== false && t.iceServers && t.iceServers.length)
+      ? t.iceServers
+      : [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
+    return { iceServers: servers, iceCandidatePoolSize: 2, bundlePolicy: 'max-bundle' };
+  }
+  var RTC_CFG = iceConfig();
+  log('ice-servers ' + RTC_CFG.iceServers.length + ' turn=' + (RTC_CFG.iceServers.some(function (x) { return String(x.urls).indexOf('turn') === 0 || String(x.urls).indexOf('turns:') === 0 || (Array.isArray(x.urls) && x.urls.join(' ').indexOf('turn') >= 0); }) ? 'yes' : 'no'));
 
   function ensurePeer(id) {
     if (pc[id]) return pc[id];
