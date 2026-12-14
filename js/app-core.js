@@ -458,6 +458,79 @@
       '</g></svg>';
   };
 
+  /* ---------- الخروج من القعدة ---------- */
+  Q.leaveInfo = function () {
+    var r = S.room;
+    if (!r) return null;
+    var others = S.players.filter(function (p) { return p.player_id !== S.me.id; });
+    return { isHost: !!S.me.isHost, others: others, alone: others.length === 0, next: others[0] || null };
+  };
+
+  Q.askLeave = function () {
+    var info = Q.leaveInfo();
+    if (!info) return;
+    var body;
+    if (info.isHost && info.alone) {
+      body = 'انت آخر واحد في القعدة. لو خرجت، القعدة هتقفل خلاص والكود يبقى مش شغال.';
+    } else if (info.isHost) {
+      body = 'انت المشرف. لو خرجت، الإشراف بيروح لـ' + Q.esc(info.next.name) + ' والقعدة تكمل عادي من غيرك.';
+    } else {
+      body = 'هتخرج من القعدة. لو حبيت ترجع تاني هتحتاج الكود من صاحبك.';
+    }
+    var ov = document.createElement('div');
+    ov.className = 'sheet-wrap';
+    ov.innerHTML = '<div class="sheet">' +
+      '<h3>خروج من القعدة</h3>' +
+      '<p class="small muted">' + body + '</p>' +
+      '<div class="btn-row">' +
+        '<button class="btn danger" data-lv="yes">أيوه، اخرج</button>' +
+        '<button class="btn ghost" data-lv="no">لا، أكمل</button>' +
+      '</div></div>';
+    document.body.appendChild(ov);
+    ov.addEventListener('click', function (ev) {
+      var b = ev.target.closest('[data-lv]');
+      if (!b) { if (ev.target === ov) ov.remove(); return; }
+      ov.remove();
+      if (b.getAttribute('data-lv') === 'yes') Q.doLeave();
+    });
+  };
+
+  Q.doLeave = function () {
+    var r = S.room;
+    if (!r) return Q.leaveLocal();
+    var info = Q.leaveInfo();
+    var mine = S.me.id;
+    var chain = Promise.resolve();
+    if (info && info.isHost) {
+      if (info.alone) {
+        chain = chain.then(function () {
+          return sb.from('qd_rooms').update({ status: 'end', phase_started_at: Q.now(), timer_ends_at: null }).eq('code', r.code);
+        });
+      } else {
+        chain = chain.then(function () {
+          return sb.from('qd_players').update({ is_host: true }).eq('room_code', r.code).eq('player_id', info.next.player_id);
+        }).then(function () {
+          return sb.from('qd_rooms').update({ host_secret: null }).eq('code', r.code);
+        });
+      }
+    }
+    chain = chain.then(function () {
+      return sb.from('qd_players').delete().eq('room_code', r.code).eq('player_id', mine);
+    }).catch(function (e) { console.error(e); });
+    return chain.then(function () { Q.leaveLocal(); });
+  };
+
+  Q.leaveLocal = function () {
+    if (window.QVoice) window.QVoice.leave();
+    Q.stopPolling();
+    Q.clearSession();
+    S.room = null; S.players = []; S.answers = [];
+    S.me = { id: null, name: lastName(), isHost: false, hostSecret: null };
+    S.view = 'home'; S.err = ''; S.online = false;
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}
+    render();
+  };
+
   /* ---------- الراوتر ---------- */
   function render() {
     var app = document.getElementById('app');
@@ -465,7 +538,15 @@
     var mark = document.getElementById('brandMark');
     if (mark && !mark.innerHTML) mark.innerHTML = Q.stampSVG(34);
 
-    side.innerHTML = S.room ? '<span class="live ' + (S.online ? 'on' : '') + '"><i></i>' + (S.online ? 'لايف' : 'بيوصل') + '</span>' : '';
+    side.innerHTML = S.room
+      ? '<span class="live ' + (S.online ? 'on' : '') + '"><i></i>' + (S.online ? 'لايف' : 'بيوصل') + '</span>' +
+        '<button class="leavebtn" data-act="leave-room" title="خروج من القعدة">خروج</button>'
+      : '';
+    if (S.room && S.me.id && !S.me.isHost) {
+      var myRow = null;
+      S.players.forEach(function (p) { if (p.player_id === S.me.id) myRow = p; });
+      if (myRow && myRow.is_host) { S.me.isHost = true; saveSession(); }
+    }
 
     var html = '';
     if (S.view === 'joinlink') html = Q.viewJoinLink();
@@ -655,6 +736,7 @@
       if (!nm2) { Q.toast('اكتب اسمك'); return; }
       Q.joinRoom(S.linkCode, nm2);
     } else if (act === 'copy-link') { Q.copyLink(); }
+    else if (act === 'leave-room') { Q.askLeave(); }
     else if (act === 'rounds') { Q.updateRoom({ rounds: +v }); }
     else if (act === 'timer') { Q.updateRoom({ timer_seconds: +v }); }
     else if (act === 'defense') { Q.updateRoom({ defense: v === '1' }); }
