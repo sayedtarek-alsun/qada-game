@@ -697,10 +697,10 @@
 
     side.innerHTML = (S.room
       ? '<span class="live ' + (S.online ? 'on' : '') + '"><i></i></span>' +
-        '<button class="leavebtn" data-act="account" title="حسابي">حسابي</button>' +
+        '<button class="leavebtn" data-act="account" title="حسابي">حسابي<i class="accdot" hidden></i></button>' +
         '<button class="leavebtn newcode" data-act="new-room" title="كود جديد">كود جديد</button>' +
         '<button class="leavebtn" data-act="leave-room" title="خروج">خروج</button>'
-      : '<button class="leavebtn" data-act="account" title="حسابي">حسابي</button>');
+      : '<button class="leavebtn" data-act="account" title="حسابي">حسابي<i class="accdot" hidden></i></button>');
     if (S.room && S.me.id && !S.me.isHost) {
       var myRow = null;
       S.players.forEach(function (p) { if (p.player_id === S.me.id) myRow = p; });
