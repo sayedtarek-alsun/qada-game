@@ -54,7 +54,9 @@
   };
 
   var KEY = 'qada.v1';
+  function stripHash() { try { if (location.hash) history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
   function saveSession() {
+    stripHash();
     try {
       localStorage.setItem(KEY, JSON.stringify({
         code: S.room ? S.room.code : null,
@@ -555,6 +557,10 @@
   Q.boot = function () {
     syncClock().then(function () {
       var s = readSession();
+      var h = (location.hash || '').replace('#', '').toUpperCase();
+      var hashOk = /^[A-Z0-9]{6}$/.test(h);
+      /* لينك دعوة لقعدة تانية غير اللي في الجلسة: اللينك هو اللي يكسب */
+      if (s && s.code && hashOk && String(s.code).toUpperCase() !== h) s = null;
       if (s && s.code) {
         S.me.id = s.id; S.me.name = s.name || ''; S.me.isHost = !!s.isHost; S.me.hostSecret = s.hostSecret || null;
         Q.fetchRoom(s.code).then(function (room) {
@@ -565,8 +571,7 @@
         }).catch(function () { S.view = 'home'; render(); });
         return;
       }
-      var h = (location.hash || '').replace('#', '').toUpperCase();
-      if (/^[A-Z0-9]{6}$/.test(h)) {
+      if (hashOk) {
         S.linkCode = h; S.pending = true; S.view = 'joinlink'; render();
         Q.fetchRoom(h).then(function (room) {
           S.pending = false;
