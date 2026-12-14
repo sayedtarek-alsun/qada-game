@@ -25,6 +25,23 @@
     return (r.questions || [])[r.round_index] || null;
   }
 
+  function cardBanner(q) {
+    if (!q || !q.card) return '';
+    if (q.card.kind === 'contra') {
+      var back = (S.room.questions || [])[q.card.back || 0];
+      var mine = null;
+      S.answers.forEach(function (a) { if (a.round_index === (q.card.back || 0) && a.player_id === S.me.id) mine = a; });
+      if (!back) return '';
+      var pick = mine && mine.choice != null ? back.choices[mine.choice] : 'لسه ما جاوبتش';
+      return '<div class="def-card" style="transform:rotate(-.6deg)"><div class="who">قرارك في الجولة ' + Q.ar((q.card.back || 0) + 1) + '</div>' +
+        '<div class="txt">' + Q.esc(back.prompt) + '</div>' +
+        '<div class="txt" style="margin-top:4px"><b>اخترت: ' + Q.esc(pick) + '</b></div>' +
+        '<div class="tiny muted" style="margin-top:4px">السؤال ده نفس المبدأ. قرارك هيفضل زي ما هو؟</div></div>';
+    }
+    return '<div class="sticker brick" style="display:block;transform:rotate(-.8deg);margin-bottom:14px;font-size:14px;line-height:1.35;box-shadow:3px 3px 0 var(--ink)">' +
+      Q.esc(Q.CARD_TEXT[q.card.kind] || 'كارت مفاجأة') + '</div>';
+  }
+
   function topicChip(q) { return q && q.cat ? '<span class="sticker plain">' + Q.esc(q.cat) + '</span>' : ''; }
 
   /* ================= السؤال ================= */
@@ -42,6 +59,7 @@
       '<div class="qhead"><span class="sticker brick">الجولة ' + Q.ar(r.round_index + 1) + ' من ' + Q.ar(r.rounds) + '</span>' +
         topicChip(q) + '<span class="tiny muted" id="clock">' + Q.ar(r.timer_seconds) + '</span></div>' +
       '<div class="timer-wrap"><div class="timer-bar" id="tbar"></div></div>' +
+      cardBanner(q) +
       '<p class="qtext">' + Q.esc(q.prompt) + '</p>' +
       '<div class="opts">' + opts + '</div>' +
       '<div class="confident"><span>متأكد من إجابتك؟ الواثق بياخد زيادة… أو بيخصم.</span>' +
@@ -85,6 +103,14 @@
       '<div class="opts">' + opts + '</div>' +
       '<div class="center" style="margin-top:16px">' + line + '</div>' +
       (q.insight ? '<p class="small muted center" style="margin-top:10px;padding:0 6px">' + Q.esc(q.insight) + '</p>' : '') +
+      (q.card && q.card.kind === 'contra' ? (function () {
+        var b = q.card.back || 0, prev = null;
+        S.answers.forEach(function (a) { if (a.round_index === b && a.player_id === S.me.id) prev = a; });
+        var nw = mine && mine.choice != null ? mine.choice : null;
+        var held = prev && prev.choice != null && nw != null && prev.choice === nw;
+        return '<div class="def-card" style="margin-top:14px"><div class="who">قرارك اتغير ولا فضل زي ما هو؟</div>' +
+          '<div class="txt">' + (held ? 'قرارك فضل زي ما هو — انت ثابت على مبدأك.' : 'غيّرت رأيك — وده مش غلط ومفيش خصم عليه.') + '</div></div>';
+      })() : '') +
       (S.me.isHost
         ? '<div style="margin-top:16px"><button class="btn" data-act="next">الجولة اللي بعدها</button></div>'
         : '<p class="tiny muted center" style="margin-top:16px">الجولة الجاية بتبدأ لوحدها…</p>') +
@@ -153,17 +179,91 @@
       '<div class="timer-wrap"><div class="timer-bar" id="tbar"></div></div>' + (cards || '<p class="muted small">محدش كتب دفاع.</p>') + board(6);
   };
 
+  /* ================= لو رجع بيك الزمن ================= */
+  Q.viewTravel = function () {
+    var first = (S.room.questions || [])[0];
+    var mine = null, tmine = null;
+    S.answers.forEach(function (a) {
+      if (a.round_index === 0 && a.player_id === S.me.id) mine = a;
+      if (a.round_index === Q.TRAVEL_INDEX && a.player_id === S.me.id) tmine = a;
+    });
+    if (!first) return '<div class="wait">لحظة…</div>';
+    var pick = mine && mine.choice != null ? first.choices[mine.choice] : 'لسه ما جاوبتش';
+    var done = tmine && tmine.choice != null;
+    return '' +
+      '<div class="qhead"><span class="sticker brick">لو رجع بيك الزمن</span><span class="tiny muted" id="clock"></span></div>' +
+      '<div class="timer-wrap"><div class="timer-bar" id="tbar"></div></div>' +
+      '<p class="qtext" style="font-size:23px">ترجع تقرر نفس القرار؟</p>' +
+      '<div class="def-card" style="transform:rotate(-.6deg)"><div class="who">أول قرار في القعدة</div>' +
+        '<div class="txt">' + Q.esc(first.prompt) + '</div>' +
+        '<div class="txt" style="margin-top:4px"><b>اخترت: ' + Q.esc(pick) + '</b></div></div>' +
+      (done
+        ? '<div class="center" style="margin-top:12px"><span class="sticker teal">قرارك اتحفظ · +٤٠</span></div>' +
+          (tmine.defense ? '<p class="small muted center" style="margin-top:8px">سببك: ' + Q.esc(tmine.defense) + '</p>' : '')
+        : '<div class="btn-row" style="margin-top:6px">' +
+            '<button class="btn" data-act="travel-same">نفس القرار</button>' +
+            '<button class="btn ghost" data-act="travel-change">أغيّره</button></div>' +
+          '<label class="field" style="margin-top:14px"><span class="lbl">ليه؟ (اختياري، ١٠٠ حرف)</span>' +
+            '<textarea id="travelWhy" maxlength="100" rows="2" placeholder="سطر واحد يقنع القعدة"></textarea></label>' +
+          '<p class="tiny muted center">تغيير القرار مش بيتعاقب عليه. المشاركة لوحدها +٤٠.</p>') +
+      board(5);
+  };
+
   /* ================= النهاية ================= */
+  // تفصيل النقط: إجابات / دفاع / زمن — عشان يبان إن الدفاع والتفكير أهم من السرعة
+  function breakdown(p) {
+    var rows = S.answers.filter(function (a) { return a.player_id === p.player_id; });
+    var votes = 0, travel = 0, roundPts = 0, right = 0, confidentRight = 0, changed = 0, minority = 0;
+    var defRows = rows.filter(function (a) { return a.round_index === Q.DEF_INDEX; });
+    rows.forEach(function (a) {
+      if (a.round_index === Q.TRAVEL_INDEX) { travel += (a.points || 0); return; }
+      if (a.round_index === Q.DEF_INDEX) return;
+      roundPts += (a.points || 0);
+      var q = (S.room.questions || [])[a.round_index];
+      if (!q) return;
+      if (a.choice != null && a.choice === q.best) { right++; if (a.confident) confidentRight++; }
+      if (q.card && q.card.kind === 'contra') {
+        var prev = null;
+        S.answers.forEach(function (b) { if (b.player_id === p.player_id && b.round_index === (q.card.back || 0)) prev = b; });
+        if (prev && prev.choice != null && a.choice != null && prev.choice !== a.choice) changed++;
+      }
+    });
+    S.answers.forEach(function (a) { if (a.round_index === Q.DEF_INDEX && a.defense_vote_for === p.player_id) votes++; });
+    var defensePts = votes * 50;
+    return { roundPts: roundPts, defensePts: defensePts, travel: travel, votes: votes, right: right, confidentRight: confidentRight, changed: changed, total: roundPts + defensePts + travel };
+  }
+
+  function styleOf(p, b) {
+    var n = S.room.rounds || 1;
+    if (b.votes >= 2) return 'صاحب أقوى دفاع — القعدة سمعت كلامك واقتنعت.';
+    if (b.changed > 0) return 'بيغيّر رأيه لما يقتنع، ومش متمسك بكلامه لمجرد العناد.';
+    if (b.confidentRight >= Math.max(2, Math.round(n * 0.4))) return 'واثق في قراره وبكسب — بتحسم بسرعة وبصح.';
+    if (b.right >= Math.round(n * 0.7)) return 'بيراجع كويس قبل ما يختار، وإجاباته غالبًا بتطلع صح.';
+    if (b.right <= Math.round(n * 0.3)) return 'بيختار بالقلب أكتر من العقل — وده بيخلي القعدة معاه مليانة حكايات.';
+    return 'متوازن: بيسمع، بيفكر، وبيختار من غير ما يستعجل.';
+  }
+
   Q.viewEnd = function () {
     var list = Q.sorted();
     var win = list[0];
     var tie = list.length > 1 && (list[0].score || 0) === (list[1].score || 0);
     var rows = list.map(function (p, i) {
+      var b = breakdown(p);
       return '<div class="rrow' + (i === 0 ? ' first' : '') + (p.player_id === S.me.id ? ' me' : '') + '">' +
         '<span class="n">' + Q.ar(i + 1) + '</span>' +
-        '<span class="nm"><i class="dot" style="background:' + Q.color(p.color) + '"></i>' + Q.esc(p.name) +
-        '<span class="tiny muted" style="font-weight:400"> · صح ' + Q.ar(p.correct_count || 0) + ' من ' + Q.ar(S.room.rounds) + '</span></span>' +
-        '<span class="sc">' + Q.ar(p.score || 0) + '</span></div>';
+        '<span class="nm"><i class="dot" style="background:' + Q.color(p.color) + '"></i>' + Q.esc(p.name) + '</span>' +
+        '<span class="sc">' + Q.ar(b.total) + '</span></div>';
+    }).join('');
+    var analysis = list.map(function (p) {
+      var b = breakdown(p);
+      return '<div class="def-card"><div class="who">' + Q.esc(p.name) + ' · ' + Q.ar(b.total) + ' نقطة</div>' +
+        '<div class="txt">' + Q.esc(styleOf(p, b)) + '</div>' +
+        '<div class="tiny muted" style="margin-top:6px;line-height:1.9">' +
+          'إجابات: ' + Q.ar(b.roundPts) + ' · دفاع: ' + Q.ar(b.defensePts) + ' (' + Q.ar(b.votes) + ' صوت)' +
+          (b.travel ? ' · زمن: +' + Q.ar(b.travel) : '') +
+          '<br>صح ' + Q.ar(b.right) + ' من ' + Q.ar(S.room.rounds) + ' · واثق وصح ' + Q.ar(b.confidentRight) +
+          (b.changed ? ' · غيّر رأيه ' + Q.ar(b.changed) + ' مرة' : '') +
+        '</div></div>';
     }).join('');
     return '' +
       '<div class="winner-card"><span class="big-stamp">' + (tie ? 'تعادل' : 'الفايز') + '</span>' +
@@ -172,7 +272,9 @@
         '<p class="tiny muted">' + (tie ? 'الاتنين حسمّوا زي بعض' : 'حسم القعدة كلها') + '</p></div>' +
       '<h3 style="font-size:15px;margin-bottom:2px">الترتيب النهائي</h3>' +
       '<div class="board" style="margin-top:6px;border-top:0;padding-top:0">' + rows + '</div>' +
-      '<div class="btn-row" style="margin-top:20px">' +
+      '<h3 style="font-size:15px;margin:18px 0 8px">طريقة لعب كل واحد</h3>' + analysis +
+      '<p class="tiny muted center" style="margin:6px 0 16px">الوصف ده للتسلية والتأمل في القعدة بس — مش تشخيص نفسي ولا بديل عن متخصص.</p>' +
+      '<div class="btn-row">' +
         '<button class="btn ghost" data-act="share">شارك النتيجة</button>' +
         (S.me.isHost ? '<button class="btn" data-act="again">قعدة تانية</button>' : '<p class="tiny muted center">المشرف يقدر يفتح قعدة تانية</p>') +
       '</div>';
@@ -205,6 +307,15 @@
       });
     } else if (act === 'def-skip') {
       Q.updateRoom({ status: 'defense_vote', phase_started_at: Q.now(), timer_ends_at: Q.now() + Q.VOTE_MS });
+    } else if (act === 'travel-same' || act === 'travel-change') {
+      var why = ((document.getElementById('travelWhy') || {}).value || '').trim();
+      Q.sb.from('qd_answers').upsert({
+        room_code: S.room.code, round_index: Q.TRAVEL_INDEX, player_id: S.me.id,
+        choice: act === 'travel-same' ? 1 : 2, defense: why || null
+      }, { onConflict: 'room_code,round_index,player_id' }).then(function (r) {
+        if (r.error) { Q.toast('مش عارفين نسجل دلوقتي'); return; }
+        Q.toast('اتحفظ قرارك'); Q.syncAll();
+      });
     } else if (act === 'vote') {
       Q.sb.from('qd_answers').upsert({
         room_code: S.room.code, round_index: Q.DEF_INDEX, player_id: S.me.id, defense_vote_for: v
@@ -238,6 +349,7 @@
       var now = Q.now(), left = 0, span = 1;
       if (r.status === 'q') { span = r.timer_seconds * 1000; left = Math.max(0, (r.timer_ends_at || 0) - now); }
       else if (r.status === 'reveal') { span = Q.REVEAL_MS; left = Math.max(0, (r.phase_started_at || 0) + Q.REVEAL_MS - now); }
+      else if (r.status === 'travel') { span = Q.TRAVEL_MS; left = Math.max(0, (r.phase_started_at || 0) + Q.TRAVEL_MS - now); }
       else if (r.status === 'defense') { span = Q.DEFENSE_MS; left = Math.max(0, (r.phase_started_at || 0) + Q.DEFENSE_MS - now); }
       else if (r.status === 'defense_vote') { span = Q.VOTE_MS; left = Math.max(0, (r.timer_ends_at || 0) - now); }
       else if (r.status === 'defense_result') { span = Q.DEFRESULT_MS; left = Math.max(0, (r.phase_started_at || 0) + Q.DEFRESULT_MS - now); }
