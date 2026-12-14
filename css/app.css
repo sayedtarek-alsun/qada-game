@@ -599,3 +599,20 @@ body:not(.hasvoice) .chatbtn{bottom:calc(16px + env(safe-area-inset-bottom))}
 .dtileSvg.no{opacity:.5}
 .dends .dend{background:rgba(0,0,0,.35)}
 .dends .dtips{color:rgba(245,225,190,.85)}
+
+/* ===== حسابي والأصدقاء ===== */
+.accwrap{align-items:flex-start;padding-top:56px;overflow-y:auto}
+.accsheet{max-width:420px}
+.accHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.accHead h3{margin:0}
+.accid{display:flex;align-items:center;gap:10px;margin:6px 0 14px;flex-wrap:wrap}
+.acckey{
+  font-family:var(--display);font-weight:800;font-size:20px;letter-spacing:1px;color:var(--gold2);
+  padding:8px 14px;border-radius:12px;background:rgba(245,194,75,.12);border:1px solid rgba(245,194,75,.4);
+}
+.accrow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 4px;border-bottom:1px solid var(--line);font-size:15px}
+.accrow:last-child{border-bottom:0}
+.accst{display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 6px;background:var(--good)}
+.accst.busy{background:var(--gold)}
+.accst.away{background:#7C7C93}
+.accst.in_room{background:var(--purple2)}
