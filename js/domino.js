@@ -236,7 +236,7 @@
       5: [[0.24, 0.22], [0.76, 0.22], [0.5, 0.5], [0.24, 0.78], [0.76, 0.78]],
       6: [[0.26, 0.18], [0.74, 0.18], [0.26, 0.5], [0.74, 0.5], [0.26, 0.82], [0.74, 0.82]]
     }[n] || [];
-    var r = Math.min(halfW, halfH) * 0.155;
+    var r = Math.min(halfW, halfH) * 0.19;
     return pos.map(function (q) {
       var x = (cx - halfW + 2 * halfW * q[0]).toFixed(1);
       var y = (cy - halfH + 2 * halfH * q[1]).toFixed(1);
@@ -261,10 +261,10 @@
     g += '<rect x="' + (x + 2) + '" y="' + (y + 1.5) + '" width="' + (w - 4) + '" height="' + (h * 0.32) + '" rx="5" fill="url(#sheenG)"/>';
     // الخط الفاصل + النقط
     if (opts.vertical) {
-      g += '<line x1="4" y1="0" x2="' + (w - 4) + '" y2="0" stroke="#A79CD6" stroke-width="1"/>';
+      g += '<line x1="' + (-w / 2 + 4) + '" y1="0" x2="' + (w / 2 - 4) + '" y2="0" stroke="#A79CD6" stroke-width="1"/>';
       g += pipSVG(0, -h * 0.25, w * 0.3, h * 0.16, a) + pipSVG(0, h * 0.25, w * 0.3, h * 0.16, b);
     } else {
-      g += '<line x1="0" y1="4" x2="0" y2="' + (h - 4) + '" stroke="#A79CD6" stroke-width="1"/>';
+      g += '<line x1="0" y1="' + (-h / 2 + 4) + '" x2="0" y2="' + (h / 2 - 4) + '" stroke="#A79CD6" stroke-width="1"/>';
       g += pipSVG(-w * 0.25, 0, w * 0.16, h * 0.3, a) + pipSVG(w * 0.25, 0, w * 0.16, h * 0.3, b);
     }
     if (opts.hot) g += '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="6" fill="none" stroke="#F5C24B" stroke-width="2"/>';
