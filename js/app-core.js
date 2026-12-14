@@ -63,6 +63,9 @@
     } catch (e) {}
   }
   function readSession() { try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { return null; } }
+  function saveName(n) { try { if (n) localStorage.setItem('qada.name', n); } catch (e) {} }
+  function lastName() { try { return localStorage.getItem('qada.name') || ''; } catch (e) { return ''; } }
+  Q.lastName = lastName;
   Q.clearSession = function () { try { localStorage.removeItem(KEY); } catch (e) {} };
 
   /* ---------- الشبكة ---------- */
@@ -141,7 +144,7 @@
       if (r.error) throw r.error;
       return Q.fetchRoom(code);
     }).then(function () {
-      S.pending = false; saveSession(); Q.subscribe(); Q.startPolling();
+      S.pending = false; saveSession(); saveName(name); Q.subscribe(); Q.startPolling();
       S.view = 'lobby'; render(); history.replaceState(null, '', '#' + code);
       Q.syncAll();
     }).catch(function (e) { S.pending = false; fail(e); });
@@ -157,7 +160,7 @@
       return sb.from('qd_players').insert({ room_code: code, player_id: pid, name: name, is_host: false, color: Math.floor(Math.random() * 6) })
         .then(function (r) { if (r.error) throw r.error; });
     }).then(function () {
-      S.pending = false; saveSession(); Q.subscribe(); Q.startPolling();
+      S.pending = false; saveSession(); saveName(name); Q.subscribe(); Q.startPolling();
       S.view = 'lobby'; render(); history.replaceState(null, '', '#' + code);
       Q.syncAll();
     }).catch(function (e) {
@@ -428,7 +431,8 @@
     side.innerHTML = S.room ? '<span class="live ' + (S.online ? 'on' : '') + '"><i></i>' + (S.online ? 'لايف' : 'بيوصل') + '</span>' : '';
 
     var html = '';
-    if (S.view === 'join') html = Q.viewJoin();
+    if (S.view === 'joinlink') html = Q.viewJoinLink();
+    else if (S.view === 'join') html = Q.viewJoin();
     else if (!S.room || S.view === 'home') html = Q.viewHome();
     else if (S.room.status === 'lobby') html = Q.viewLobby();
     else if (S.room.status === 'q') html = Q.viewQuestion();
@@ -477,6 +481,26 @@
         '<input type="text" id="nameInput" maxlength="14" placeholder="اكتب اسمك" value="' + Q.esc(S.me.name || '') + '"></label>' +
       '<div class="btn-row"><button class="btn" data-act="join-go"' + (S.pending ? ' disabled' : '') + '>يلا ندخل</button>' +
       '<button class="btn ghost sm" data-act="home">رجوع</button></div>';
+  };
+
+  /* ---------- لينك الدعوة: يدخل على طول بالكود ---------- */
+  Q.viewJoinLink = function () {
+    var code = S.linkCode || '';
+    var nm = S.me.name || lastName() || '';
+    return '' +
+      '<h2 style="font-size:28px">ادخل القعدة</h2>' +
+      '<p class="small muted" style="margin-top:6px">انت متعزم على قعدة ' + Q.esc(code) + '. اكتب اسمك وبس، مفيش كود تكتبه.</p>' +
+      '<div class="ticket"><div class="ticket-inner">' +
+        '<div class="ticket-label center">كود القعدة</div>' +
+        '<div class="code sm">' + Q.esc(code) + '</div>' +
+      '</div></div>' +
+      (S.err ? '<div class="err">' + Q.esc(S.err) + '</div>' : '') +
+      '<label class="field"><span class="lbl">اسمك في القعدة</span>' +
+        '<input type="text" id="nameInput" maxlength="14" placeholder="اكتب اسمك" value="' + Q.esc(nm) + '"></label>' +
+      '<div class="btn-row">' +
+        '<button class="btn" data-act="joinlink-go"' + (S.pending ? ' disabled' : '') + '>يلا ندخل</button>' +
+        '<button class="btn ghost sm" data-act="join-open">عندي كود تاني</button>' +
+      '</div>';
   };
 
   /* ---------- اللوبي ---------- */
@@ -542,7 +566,17 @@
         return;
       }
       var h = (location.hash || '').replace('#', '').toUpperCase();
-      if (/^[A-Z0-9]{6}$/.test(h)) { S.view = 'join'; render(); setTimeout(function () { var c = document.getElementById('codeInput'); if (c) { c.value = h; var n = document.getElementById('nameInput'); if (n) n.focus(); } }, 30); return; }
+      if (/^[A-Z0-9]{6}$/.test(h)) {
+        S.linkCode = h; S.pending = true; S.view = 'joinlink'; render();
+        Q.fetchRoom(h).then(function (room) {
+          S.pending = false;
+          if (!room) { S.err = 'مفيش قعدة بالكود ده. راجع الكود مع صاحبك، أو ادخل بكود تاني.'; S.view = 'home'; render(); return; }
+          if (room.status === 'end') { S.err = 'القعدة دي خلصت. اطلب من صاحبك يفتح قعدة جديدة.'; S.view = 'home'; render(); return; }
+          S.view = 'joinlink'; render();
+          var n = document.getElementById('nameInput'); if (n) n.focus();
+        }).catch(function () { S.pending = false; S.err = 'مش عارفين نوصل. بص على النت وحاول تاني.'; S.view = 'home'; render(); });
+        return;
+      }
       S.view = 'home'; render();
     });
   };
@@ -571,6 +605,10 @@
       if (code.length < 6) { Q.toast('الكود ٦ حروف'); return; }
       if (!name) { Q.toast('اكتب اسمك'); return; }
       Q.joinRoom(code, name);
+    } else if (act === 'joinlink-go') {
+      var nm2 = ((document.getElementById('nameInput') || {}).value || '').trim();
+      if (!nm2) { Q.toast('اكتب اسمك'); return; }
+      Q.joinRoom(S.linkCode, nm2);
     } else if (act === 'copy-link') { Q.copyLink(); }
     else if (act === 'rounds') { Q.updateRoom({ rounds: +v }); }
     else if (act === 'timer') { Q.updateRoom({ timer_seconds: +v }); }
