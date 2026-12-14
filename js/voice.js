@@ -23,6 +23,7 @@
   var starting = false;
   var bar = null, sinks = null, raf = null;
   var PREF = 'qada.mic';
+  var gestured = false;
   var LOG = [];
   var toneGain = null;
 
@@ -140,6 +141,17 @@
     return d.type + '/' + audio + '/' + dir;
   }
 
+  // المتصفح بيمنع تشغيل الصوت قبل أي لمسة من المستخدم
+  function playAll() {
+    Object.keys(audioEl).forEach(function (id) {
+      var a = audioEl[id];
+      if (!a) return;
+      var pr = a.play();
+      if (pr && pr.catch) pr.catch(function (e) { log('play-retry-fail ' + id + ' ' + (e && e.name)); });
+    });
+  }
+  V.playAll = playAll;
+
   function hookRemote(id, stream) {
     if (!audioEl[id]) {
       var a = document.createElement('audio');
@@ -246,6 +258,7 @@
       starting = false; blocked = false; on = true; muted = false;
       gotMic(st); applyEnabled(); setPref(true);
       log('mic-on');
+      playAll();
       sig('hello', null, { muted: muted });
       draw();
       return true;
@@ -383,6 +396,12 @@
       if (Math.abs((levels[id] || 0) - v) > 0.02) changed = true;
       levels[id] = v;
     });
+    // لو المتصفح كان مانع التشغيل وبقى فيه لمسة، نعيد المحاولة
+    if (gestured) {
+      Object.keys(audioEl).forEach(function (id) {
+        if (audioEl[id] && audioEl[id].paused && audioEl[id].srcObject) audioEl[id].play().catch(function () {});
+      });
+    }
     if (changed) draw();
   }
 
@@ -394,8 +413,11 @@
     armed = true;
     document.addEventListener('pointerdown', function once() {
       document.removeEventListener('pointerdown', once);
+      gestured = true;
+      playAll();
       if (pref() && inRoom() && !on && !blocked) V.start();
     }, { once: true });
+    document.addEventListener('pointerdown', function () { gestured = true; playAll(); });
   }
 
   V.pref = pref;
