@@ -116,9 +116,29 @@
   };
   Q.syncAll = function () {
     if (!S.room) return Promise.resolve();
-    return Q.fetchRoom(S.room.code).then(function () { return Q.fetchPlayers(); }).then(function () { return Q.fetchAnswers(); })
-      .then(function () { S.err = ''; render(); })
-      .catch(fail);
+    var code0 = S.room.code;
+    return Q.fetchRoom(code0).then(function (room) {
+      if (!room) { Q.handleKicked(code0, 'closed'); return Promise.resolve(); }
+      return Q.fetchPlayers().then(function (list) {
+        var still = (list || []).some(function (p) { return p.player_id === S.me.id; });
+        if (!still && S.me.id) { Q.handleKicked(code0, 'kicked'); return Promise.resolve(); }
+        return Q.fetchAnswers().then(function () { S.err = ''; render(); });
+      });
+    }).catch(fail);
+  };
+
+  Q.handleKicked = function (code, why) {
+    Q.markKicked(code);
+    if (window.QVoice) window.QVoice.leave();
+    if (window.QChat) window.QChat.clear();
+    Q.stopPolling();
+    Q.clearSession();
+    S.room = null; S.players = []; S.answers = []; S.resume = null;
+    S.me = { id: null, name: lastName(), isHost: false, hostSecret: null };
+    S.view = 'home'; S.online = false;
+    S.err = why === 'closed' ? 'القعدة دي اتقفلت.' : 'المشرف طردك من القعدة. مش هتقدر ترجع فيها من الجهاز ده.';
+    try { history.replaceState(null, '', location.pathname); } catch (e) {}
+    render();
   };
 
   Q.updateRoom = function (patch) {
@@ -168,6 +188,7 @@
   Q.joinRoom = function (code, name) {
     code = String(code || '').trim().toUpperCase();
     S.pending = true; S.err = ''; render();
+    if (Q.isKicked(code)) { S.pending = false; S.err = 'انت اتطردت من القعدة دي. مش هتقدر ترجع فيها.'; render(); return Promise.resolve(); }
     return Q.fetchRoom(code).then(function (room) {
       if (!room) throw new Error('no-room');
       if (room.status === 'end') throw new Error('ended');
@@ -581,6 +602,45 @@
     Q.doLeave().then(function () { Q.createRoom(name, opts); });
   };
 
+  /* ---------- طرد لاعب (المشرف بس) ---------- */
+  Q.askKick = function (pid, name) {
+    var ov = document.createElement('div');
+    ov.className = 'sheet-wrap';
+    ov.innerHTML = '<div class="sheet">' +
+      '<h3>طرد من القعدة</h3>' +
+      '<p class="small muted">هتشيل ' + Q.esc(name) + ' من القعدة دلوقتي، ومش هيرجع بنفس الجهاز. تحب؟</p>' +
+      '<div class="btn-row"><button class="btn danger" data-kk="yes">أيوه، اطرده</button>' +
+      '<button class="btn ghost" data-kk="no">لا، سيبه</button></div></div>';
+    document.body.appendChild(ov);
+    ov.addEventListener('click', function (ev) {
+      var b = ev.target.closest('[data-kk]');
+      if (!b) { if (ev.target === ov) ov.remove(); return; }
+      ov.remove();
+      if (b.getAttribute('data-kk') === 'yes') Q.kickPlayer(pid, name);
+    });
+  };
+
+  Q.kickPlayer = function (pid, name) {
+    if (!S.me.isHost || !S.room || !pid) return;
+    var code = S.room.code;
+    var wasTurn = false;
+    try {
+      var cur = Q.TOD && Q.TOD.isMode() ? Q.defenseOrder()[ (S.room.round_index || 0) % Math.max(1, Q.defenseOrder().length) ] : null;
+      wasTurn = !!(cur && cur.player_id === pid);
+    } catch (e) {}
+    sb.from('qd_players').delete().eq('room_code', code).eq('player_id', pid).then(function (r) {
+      if (r.error) { fail(r.error); return; }
+      Q.toast('اتشال ' + (name || 'اللاعب') + ' من القعدة');
+      // لو كان عليه الدور في صراحة وجرأة، الدور يعدي للي بعده
+      if (wasTurn && Q.TOD && Q.TOD.isMode()) { Q.TOD.next(); return; }
+      Q.syncAll();
+    });
+  };
+
+  Q.kickedKey = function (code) { return 'qada.kicked.' + String(code || '').toUpperCase(); };
+  Q.isKicked = function (code) { try { return localStorage.getItem(Q.kickedKey(code)) === '1'; } catch (e) { return false; } };
+  Q.markKicked = function (code) { try { localStorage.setItem(Q.kickedKey(code), '1'); } catch (e) {} };
+
   Q.leaveLocal = function () {
     if (window.QVoice) window.QVoice.leave();
     if (window.QChat) window.QChat.clear();
@@ -701,9 +761,12 @@
   Q.viewLobby = function () {
     var r = S.room, isHost = S.me.isHost;
     var chips = S.players.map(function (p) {
+      var canKick = isHost && p.player_id !== S.me.id;
       return '<span class="pchip' + (p.player_id === S.me.id ? ' me' : '') + '">' +
         '<i class="dot" style="background:' + Q.color(p.color) + '"></i>' + Q.esc(p.name) +
-        (p.is_host ? '<b class="crown">المشرف</b>' : '') + '</span>';
+        (p.is_host ? '<b class="crown">المشرف</b>' : '') +
+        (canKick ? '<button class="kickbtn" data-act="kick" data-v="' + Q.esc(p.player_id) + '" data-n="' + Q.esc(p.name) + '">اطرد</button>' : '') +
+        '</span>';
     }).join('');
     var link = location.origin + location.pathname + '#' + r.code;
     return '' +
@@ -784,6 +847,7 @@
           S.pending = false;
           if (!room) { S.err = 'مفيش قعدة بالكود ده. راجع الكود مع صاحبك، أو ادخل بكود تاني.'; S.view = 'home'; render(); return; }
           if (room.status === 'end') { S.err = 'القعدة دي خلصت. اطلب من صاحبك يفتح قعدة جديدة.'; S.view = 'home'; render(); return; }
+          if (Q.isKicked(h)) { S.err = 'انت اتطردت من القعدة دي. مش هتقدر ترجع فيها.'; S.view = 'home'; render(); return; }
           S.view = 'joinlink'; render();
           var n = document.getElementById('nameInput'); if (n) n.focus();
         }).catch(function () { S.pending = false; S.err = 'مش عارفين نوصل. بص على النت وحاول تاني.'; S.view = 'home'; render(); });
@@ -847,6 +911,7 @@
       Q.joinRoom(S.linkCode, nm2);
     } else if (act === 'copy-link') { Q.copyLink(); }
     else if (act === 'leave-room') { Q.askLeave(); }
+    else if (act === 'kick') { Q.askKick(t.getAttribute('data-v'), t.getAttribute('data-n')); }
     else if (act === 'new-room') { Q.askNewRoom(); }
     else if (act === 'resume-room') { Q.resumeSaved(); }
     else if (act === 'drop-session') { Q.dropSaved(); }
