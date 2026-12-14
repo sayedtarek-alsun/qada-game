@@ -461,8 +461,8 @@ body.hasvoice .poster{padding-bottom:124px}
 
 /* ===== دردشة القعدة ===== */
 .chatbtn{
-  position:fixed;z-index:61;inset-inline-start:14px;
-  bottom:calc(74px + env(safe-area-inset-bottom));
+  position:fixed;z-index:61;inset-inline-start:12px;
+  bottom:calc(84px + env(safe-area-inset-bottom));
   display:flex;align-items:center;gap:8px;
   padding:10px 16px;border-radius:999px;cursor:pointer;
   font-family:var(--display);font-weight:700;font-size:14.5px;color:var(--ink);
@@ -743,4 +743,11 @@ body{overflow:hidden}
   .ticket-inner{padding:8px 10px}
   .modes>button{min-height:40px;font-size:15px}
   .setting .lbl{font-size:12px}
+}
+
+/* زرار الدردشة ميغطيش شريط الصوت */
+.poster{padding-bottom:0}
+@media (max-width:430px){
+  .chatbtn{width:44px;height:44px;justify-content:center;border-radius:999px;padding:0;font-size:13px}
+  .chatbtn .chatlbl{display:none}
 }
