@@ -302,6 +302,7 @@
       return Promise.resolve(p).then(function (v) { busy = false; return v; },
         function (e) { busy = false; console.error(e); });
     };
+    if (String(r.status).indexOf('tod_') === 0 && Q.TOD) { run(Q.TOD.tick(r, t, grace)); return; }
     if (r.status === 'q' && t >= (r.timer_ends_at || 0) + grace) {
       run(Q.scoreRound(round));
     } else if (r.status === 'reveal' && t >= (r.phase_started_at || 0) + Q.REVEAL_MS + grace) {
@@ -621,6 +622,7 @@
     else if (S.room.status === 'defense') html = Q.viewDefense();
     else if (S.room.status === 'defense_vote') html = Q.viewDefenseVote();
     else if (S.room.status === 'defense_result') html = Q.viewDefenseResult();
+    else if (String(S.room.status).indexOf('tod_') === 0 && Q.TOD) html = Q.TOD.view();
     else html = Q.viewEnd();
 
     if (app.innerHTML !== html) app.innerHTML = html;
@@ -714,12 +716,26 @@
       '<h3 style="font-size:15px;margin-bottom:2px">اللاعبين</h3>' +
       '<div class="pchips">' + (chips || '<span class="small muted">لسه محدش دخل</span>') + '</div>' +
       (isHost ? '' +
-        '<div class="setting"><span class="lbl">القعدة في إيه؟</span><div class="seg" style="gap:6px">' +
-          '<button data-act="focus" data-v="all" aria-pressed="' + (!r.focus || r.focus === 'all') + '" style="flex:1 1 100%">كل حاجة</button>' +
-          (window.QADA_CATS || []).map(function (c) {
-            return '<button data-act="focus" data-v="' + Q.esc(c) + '" aria-pressed="' + (r.focus === c) + '" style="flex:1 1 auto;font-size:13.5px;min-height:40px;padding:6px 8px">' + Q.esc(c) + '</button>';
-          }).join('') +
-        '</div></div>' +
+        (function () {
+          var todOn = String(r.focus || '').indexOf('tod:') === 0;
+          var lvl = todOn ? String(r.focus).slice(4) : 'خفيف';
+          return '<div class="setting"><span class="lbl">الوضع</span><div class="seg">' +
+              '<button data-act="mode" data-v="quiz" aria-pressed="' + !todOn + '">أسئلة</button>' +
+              '<button data-act="mode" data-v="tod" aria-pressed="' + todOn + '">صراحة وجرأة</button>' +
+            '</div></div>' +
+            (todOn
+              ? '<div class="setting"><span class="lbl">المستوى</span><div class="seg">' +
+                  ['خفيف', 'متوسط', 'جريء'].map(function (x) {
+                    return '<button data-act="mode" data-v="tod:' + x + '" aria-pressed="' + (lvl === x) + '">' + Q.esc(x) + '</button>';
+                  }).join('') +
+                '</div><p class="tiny muted" style="margin:8px 2px 0">في الوضع ده الدور بيلف: كل واحد يختار صراحة أو جرأة، ويوجّهها للي هو عايزه.</p></div>'
+              : '<div class="setting"><span class="lbl">القعدة في إيه؟</span><div class="seg" style="gap:6px">' +
+                  '<button data-act="focus" data-v="all" aria-pressed="' + (!r.focus || r.focus === 'all') + '" style="flex:1 1 100%">كل حاجة</button>' +
+                  (window.QADA_CATS || []).map(function (c) {
+                    return '<button data-act="focus" data-v="' + Q.esc(c) + '" aria-pressed="' + (r.focus === c) + '" style="flex:1 1 auto;font-size:13.5px;min-height:40px;padding:6px 8px">' + Q.esc(c) + '</button>';
+                  }).join('') +
+                '</div></div>');
+        })() +
         '<div class="setting"><span class="lbl">عدد الجولات</span><div class="seg" data-seg="rounds">' +
           [5, 10, 15].map(function (n) { return '<button data-act="rounds" data-v="' + n + '" aria-pressed="' + (r.rounds === n) + '">' + Q.ar(n) + '</button>'; }).join('') +
         '</div></div>' +
@@ -838,7 +854,12 @@
     else if (act === 'timer') { Q.updateRoom({ timer_seconds: +v }); }
     else if (act === 'defense') { Q.updateRoom({ defense: v === '1' }); }
     else if (act === 'focus') { Q.updateRoom({ focus: v }); }
-    else if (act === 'start') { Q.startMatch(); }
+    else if (act === 'mode') { Q.updateRoom({ focus: v === 'quiz' ? 'all' : (v === 'tod' ? 'tod:خفيف' : v) }); }
+    else if (act === 'start') {
+      if (String(S.room.focus || '').indexOf('tod:') === 0 && Q.TOD) Q.TOD.start();
+      else Q.startMatch();
+    }
+    else if (Q.TOD && Q.TOD.handle(act, t)) { return; }
     else if (Q.handleAction) { Q.handleAction(act, t); }
   });
 
