@@ -48,6 +48,21 @@
     } catch (e) {}
   };
 
+  // صوت خفيف للقطعة اللي بتنزل على الترابيزة
+  Q.clack = function () {
+    try {
+      var ac = Q._ac || (Q._ac = new (window.AudioContext || window.webkitAudioContext)());
+      if (ac.state === 'suspended') ac.resume();
+      var o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'triangle'; o.frequency.value = 190;
+      g.gain.setValueAtTime(0.0001, ac.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.10, ac.currentTime + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 0.11);
+      o.connect(g); g.connect(ac.destination);
+      o.start(); o.stop(ac.currentTime + 0.12);
+    } catch (e) {}
+  };
+
   Q.normCode = function (v) {
     return String(v == null ? '' : v)
       .replace(/[\u0660-\u0669]/g, function (d) { return String(d.charCodeAt(0) - 0x0660); })
