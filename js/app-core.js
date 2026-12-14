@@ -255,37 +255,40 @@
 
   /* ---------- دور المشرف في تقدّم المراحل ---------- */
   var busy = false;
+  var busyAt = 0;
   // أي جهاز بيقدر يقدّم المرحلة لو الوقت خلص (مش المشرف بس)، عشان اللعبة ما تقفش
   // لو المشرف قفل الشاشة أو الموبايل دخل في الخلفية. التحديث مشروط فبيحصل مرة واحدة.
   Q.phaseTick = function () {
     var r = S.room;
-    if (!r || busy) return;
+    if (!r) return;
+    if (busy && Date.now() - busyAt > 20000) { busy = false; }  // أمان: مفيش مرحلة تعلّق اللعبة
+    if (busy) return;
     var t = Q.now();
     var grace = S.me.isHost ? 300 : 2000;
     var round = r.round_index;
+    // أي خطوة بتفكّ القفل سواء نجحت أو فشلت، عشان اللعبة ما تقفش أبدًا
+    var run = function (p) {
+      busy = true; busyAt = Date.now();
+      return Promise.resolve(p).then(function (v) { busy = false; return v; },
+        function (e) { busy = false; console.error(e); });
+    };
     if (r.status === 'q' && t >= (r.timer_ends_at || 0) + grace) {
-      busy = true;
-      Q.scoreRound(round).then(function () { busy = false; });
+      run(Q.scoreRound(round));
     } else if (r.status === 'reveal' && t >= (r.phase_started_at || 0) + Q.REVEAL_MS + grace) {
-      busy = true;
-      Q.nextPhase(round).then(function () { busy = false; });
+      run(Q.nextPhase(round));
     } else if (r.status === 'travel' && t >= (r.phase_started_at || 0) + Q.TRAVEL_MS + grace) {
-      busy = true;
-      Q.scoreTravel().then(function () {
+      run(Q.scoreTravel().then(function () {
         if (r.defense && S.players.length >= 2) {
           return Q.updateRoomIf({ status: 'defense', phase_started_at: Q.now(), timer_ends_at: null }, { status: 'travel' });
         }
         return Q.updateRoomIf({ status: 'end', phase_started_at: Q.now(), timer_ends_at: null }, { status: 'travel' });
-      }).then(function () { busy = false; });
+      }));
     } else if (r.status === 'defense' && t >= (r.phase_started_at || 0) + Math.max(1, Q.defenseOrder().length) * Q.DEF_TURN_MS + grace) {
-      busy = true;
-      Q.updateRoomIf({ status: 'defense_vote', phase_started_at: t, timer_ends_at: t + Q.VOTE_MS }, { status: 'defense', round_index: round }).then(function () { busy = false; });
+      run(Q.updateRoomIf({ status: 'defense_vote', phase_started_at: t, timer_ends_at: t + Q.VOTE_MS }, { status: 'defense', round_index: round }));
     } else if (r.status === 'defense_vote' && t >= (r.timer_ends_at || 0) + grace) {
-      busy = true;
-      Q.scoreDefense().then(function () { busy = false; });
+      run(Q.scoreDefense());
     } else if (r.status === 'defense_result' && t >= (r.phase_started_at || 0) + Q.DEFRESULT_MS + grace) {
-      busy = true;
-      Q.updateRoomIf({ status: 'end', phase_started_at: t, timer_ends_at: null }, { status: 'defense_result' }).then(function () { busy = false; });
+      run(Q.updateRoomIf({ status: 'end', phase_started_at: t, timer_ends_at: null }, { status: 'defense_result' }));
     }
   };
   setInterval(function () { Q.phaseTick(); }, 600);
@@ -312,6 +315,7 @@
 
   Q.scoreRound = function (roundIdx) {
     var r = S.room, qi = (roundIdx == null ? r.round_index : roundIdx);
+    var writeAll = null;   // لازم تفضل في نطاق الدالة، مش جوه then
     return sb.from('qd_answers').select('*').eq('room_code', r.code).eq('round_index', qi).then(function (res) {
       if (res.error) throw res.error;
       var rows = res.data || [];
@@ -332,7 +336,7 @@
         if (a.choice != null && card === 'crowd' && a.choice === most && counts[most] > 0) pts += 40;
         return pts;
       };
-      var writeAll = function (list) {
+      writeAll = function (list) {
         return Promise.all(list.map(function (a) {
           var pts = ptsOf(a);
           a.points = pts;
