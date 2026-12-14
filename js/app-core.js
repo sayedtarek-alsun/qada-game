@@ -233,6 +233,11 @@
     if (!chan || !S.online) { if (sigQ.length < 60) sigQ.push(payload); return; }
     try { chan.send({ type: 'broadcast', event: 'vsig', payload: payload }); } catch (e) {}
   };
+  Q.sendChat = function (m) {
+    if (!m) return;
+    if (!chan || !S.online) { if (sigQ.length < 60) sigQ.push(null); return; }
+    try { chan.send({ type: 'broadcast', event: 'chat', payload: m }); } catch (e) {}
+  };
   Q.subscribe = function () {
     if (!S.room || chan) return;
     var code = S.room.code;
@@ -243,6 +248,9 @@
         .on('postgres_changes', { event: '*', schema: 'public', table: 'qd_answers', filter: 'room_code=eq.' + code }, debounce)
         .on('broadcast', { event: 'vsig' }, function (msg) {
           if (window.QVoice && msg && msg.payload) window.QVoice.onSignal(msg.payload);
+        })
+        .on('broadcast', { event: 'chat' }, function (msg) {
+          if (window.QChat && msg && msg.payload) window.QChat.incoming(msg.payload);
         })
         .subscribe(function (st) {
           S.online = (st === 'SUBSCRIBED');
@@ -574,6 +582,7 @@
 
   Q.leaveLocal = function () {
     if (window.QVoice) window.QVoice.leave();
+    if (window.QChat) window.QChat.clear();
     Q.stopPolling();
     Q.clearSession();
     S.room = null; S.players = []; S.answers = []; S.resume = null;
@@ -616,6 +625,7 @@
 
     if (app.innerHTML !== html) app.innerHTML = html;
     if (Q.afterRender) Q.afterRender();
+    if (window.QChat) window.QChat.refresh();
     if (window.QVoice) {
       var turn = Q.defenseTurn();
       window.QVoice.duck(!!turn && !!turn.player && turn.player.player_id === S.me.id);
