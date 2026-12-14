@@ -328,10 +328,8 @@
     side.innerHTML = S.room ? '<span class="live ' + (S.online ? 'on' : '') + '"><i></i>' + (S.online ? 'لايف' : 'بيوصل') + '</span>' : '';
 
     var html = '';
-    if (S.err && !S.room) html = Q.viewHome();
+    if (S.view === 'join') html = Q.viewJoin();
     else if (!S.room || S.view === 'home') html = Q.viewHome();
-    else if (S.view === 'join') html = Q.viewJoin();
-    else if (!S.room) html = Q.viewHome();
     else if (S.room.status === 'lobby') html = Q.viewLobby();
     else if (S.room.status === 'q') html = Q.viewQuestion();
     else if (S.room.status === 'reveal') html = Q.viewReveal();
