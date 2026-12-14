@@ -22,6 +22,8 @@
   var starting = false;
   var bar = null, sinks = null, raf = null, loopT = null;
   var retried = {};
+  var LOG = [];
+  function log(x) { LOG.push((Date.now() % 100000) + ' ' + x); if (LOG.length > 60) LOG.shift(); }
   var PREF = 'qada.mic';
 
   function pref() { try { return localStorage.getItem(PREF) === '1'; } catch (e) { return false; } }
@@ -32,11 +34,13 @@
   function others() { return players().filter(function (p) { return p.player_id !== me(); }); }
 
   /* ---------- الستريم المحلي ---------- */
+  var toneGain = null;
   function toneStream() {
     // للمعاينة الآلية بس: نغمة بدل الميك لما مفيش مايك في المتصفح
     ac = ac || new (window.AudioContext || window.webkitAudioContext)();
     var o = ac.createOscillator(), g = ac.createGain(), d = ac.createMediaStreamDestination();
     o.frequency.value = 440; g.gain.value = 0.08; o.connect(g); g.connect(d); o.start();
+    toneGain = g;
     return d.stream;
   }
 
@@ -45,10 +49,12 @@
     if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
     if (ac) {
       try {
-        var src = ac.createMediaStreamSource(stream);
-        localAna = ac.createAnalyser(); localAna.fftSize = 512; src.connect(localAna);
-      } catch (e) {}
+        localAna = ac.createAnalyser(); localAna.fftSize = 512;
+        if (window.QADA_TEST_MIC && toneGain) toneGain.connect(localAna);
+        else ac.createMediaStreamSource(stream).connect(localAna);
+      } catch (e) { log('ana ' + e); }
       if (ac.state === 'suspended') ac.resume().catch(function () {});
+      log('ac ' + ac.state);
     }
     Object.keys(pc).forEach(function (id) { attachLocal(pc[id]); });
   }
@@ -132,8 +138,8 @@
     var p = ensurePeer(id);
     if (!p || p.signalingState !== 'stable') return;
     p.createOffer().then(function (o) { return p.setLocalDescription(o); })
-      .then(function () { sig('offer', id, { sdp: p.localDescription }); })
-      .catch(function () {});
+      .then(function () { log('offer-made ' + id); sig('offer', id, { sdp: p.localDescription }); })
+      .catch(function (e) { log('offer-fail ' + e); });
   }
 
   /* ---------- استقبال التوقيع ---------- */
@@ -159,19 +165,21 @@
       voices[from] = true;
       var p = ensurePeer(from);
       if (!p) return;
-      p.setRemoteDescription(new RTCSessionDescription(m.data.sdp)).then(function () { return p.createAnswer(); })
+      var sd = (m.data && m.data.sdp) || null;
+      log('offer-in ' + from + ' ' + (sd && sd.type) + ' state=' + p.signalingState);
+      p.setRemoteDescription(sd).then(function () { log('srd-ok'); return p.createAnswer(); })
         .then(function (a) { return p.setLocalDescription(a); })
-        .then(function () { sig('answer', from, { sdp: p.localDescription }); })
-        .catch(function () {});
+        .then(function () { log('answer-sent'); sig('answer', from, { sdp: p.localDescription }); })
+        .catch(function (e) { log('offer-handle-fail ' + e); });
       draw();
     } else if (m.kind === 'answer') {
       var p2 = pc[from];
       if (p2 && p2.signalingState === 'have-local-offer') {
-        p2.setRemoteDescription(new RTCSessionDescription(m.data.sdp)).catch(function () {});
-      }
+        p2.setRemoteDescription((m.data && m.data.sdp) || null).then(function () { log('answer-ok'); }).catch(function (e) { log('answer-fail ' + e); });
+      } else { log('answer-no-pc state=' + (p2 && p2.signalingState)); }
     } else if (m.kind === 'ice') {
       var p3 = pc[from];
-      if (p3 && m.data) { try { p3.addIceCandidate(new RTCIceCandidate(m.data)).catch(function () {}); } catch (e) {} }
+      if (p3 && m.data) { try { p3.addIceCandidate(m.data).catch(function (e) { log('ice-fail ' + e); }); } catch (e) { log('ice-throw ' + e); } }
     } else if (m.kind === 'state') {
       voices[from] = true; muteMap[from] = !!(m.data && m.data.muted);
       draw();
@@ -251,7 +259,7 @@
     Object.keys(pc).forEach(function (id) {
       out[id] = { state: pc[id].connectionState, ice: pc[id].iceConnectionState, lvl: levels[id] || 0, audio: !!audioEl[id] };
     });
-    return { on: on, muted: muted, blocked: blocked, local: localLevel, peers: out, voices: Object.keys(voices) };
+    return { on: on, muted: muted, blocked: blocked, local: localLevel, peers: out, voices: Object.keys(voices), log: LOG.slice(-25) };
   };
 
   V.isOn = function () { return on; };
