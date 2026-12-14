@@ -576,7 +576,9 @@ body:not(.hasvoice) .chatbtn{bottom:calc(16px + env(safe-area-inset-bottom))}
 .dp .pc{border-radius:50%;background:transparent}
 .dp .pc.on{background:#241E4E}
 .dbtn{background:none;border:0;padding:0;cursor:pointer}
-.dwrap{display:inline-flex;align-items:center;gap:4px}
+.dwrap{display:inline-flex;flex-direction:column;align-items:center;gap:5px;flex:0 0 auto}
+.dsides{display:flex;gap:6px}
+.dhand{align-items:flex-start}
 .dtile.can{outline:2px solid var(--gold);box-shadow:0 0 0 4px rgba(245,194,75,.2)}
 .dtile.no{opacity:.55}
 .dside{min-height:34px;padding:0 10px;font-size:12.5px}
@@ -596,7 +598,7 @@ body:not(.hasvoice) .chatbtn{bottom:calc(16px + env(safe-area-inset-bottom))}
 .dtileSvg{filter:drop-shadow(0 3px 5px rgba(0,0,0,.55))}
 .dtileSvg.hot{filter:drop-shadow(0 0 8px rgba(245,194,75,.75))}
 .dtileSvg.can{outline:none;filter:drop-shadow(0 0 7px rgba(245,194,75,.85))}
-.dtileSvg.no{opacity:.5}
+.dtileSvg.no{opacity:.74}
 .dends .dend{background:rgba(0,0,0,.35)}
 .dends .dtips{color:rgba(245,225,190,.85)}
 
