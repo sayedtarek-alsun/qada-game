@@ -696,10 +696,13 @@
     if (mark && !mark.innerHTML) mark.innerHTML = Q.stampSVG(34);
 
     side.innerHTML = (S.room
-      ? '<span class="live ' + (S.online ? 'on' : '') + '"><i></i>' + (S.online ? 'لايف' : 'بيوصل') + '</span>' +
+      ? '<span class="live ' + (S.online ? 'on' : '') + '"><i></i></span>' +
         '<button class="leavebtn" data-act="account" title="حسابي">حسابي</button>' +
-        '<button class="leavebtn newcode" data-act="new-room" title="كود جديد">كود جديد</button>' +
-        '<button class="leavebtn" data-act="leave-room" title="خروج من القعدة">خروج</button>'
+        '<details class="hmenu"><summary aria-label="قائمة" title="قائمة">⋮</summary>' +
+          '<div class="hmenubody">' +
+            '<button class="leavebtn newcode" data-act="new-room">كود جديد</button>' +
+            '<button class="leavebtn" data-act="leave-room">خروج من القعدة</button>' +
+          '</div></details>'
       : '<button class="leavebtn" data-act="account" title="حسابي">حسابي</button>');
     if (S.room && S.me.id && !S.me.isHost) {
       var myRow = null;
