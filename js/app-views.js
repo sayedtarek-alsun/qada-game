@@ -32,7 +32,8 @@
       var mine = null;
       S.answers.forEach(function (a) { if (a.round_index === (q.card.back || 0) && a.player_id === S.me.id) mine = a; });
       if (!back) return '';
-      var pick = mine && mine.choice != null ? back.choices[mine.choice] : 'لسه ما جاوبتش';
+      if (!mine || mine.choice == null || !back.choices[mine.choice]) return '';
+      var pick = back.choices[mine.choice];
       return '<div class="def-card" style="transform:rotate(-.6deg)"><div class="who">قرارك في الجولة ' + Q.ar((q.card.back || 0) + 1) + '</div>' +
         '<div class="txt">' + Q.esc(back.prompt) + '</div>' +
         '<div class="txt" style="margin-top:4px"><b>اخترت: ' + Q.esc(pick) + '</b></div>' +
