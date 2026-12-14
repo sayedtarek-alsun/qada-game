@@ -89,7 +89,7 @@
   };
   Q.fetchAnswers = function () {
     if (!S.room) return Promise.resolve([]);
-    return sb.from('qd_answers').select('*').eq('room_code', S.room.code).in('round_index', [S.room.round_index, Q.DEF_INDEX])
+    return sb.from('qd_answers').select('*').eq('room_code', S.room.code)
       .then(function (r) {
         if (r.error) throw r.error;
         S.answers = r.data || [];
@@ -583,11 +583,11 @@
         var kinds = ['double', 'half', 'brave', 'crowd'];
         var cardRound = 1 + Math.floor(Math.random() * (qs.length - 2));
         qs[cardRound].card = { kind: kinds[Math.floor(Math.random() * kinds.length)] };
+        // جولة التناقض بتربط سؤالين من نفس التصنيف بس. لو مفيش، مفيش جولة تناقض خالص.
         var contra = -1;
         for (var j = qs.length - 1; j >= 2; j--) {
-          if (j !== cardRound && qs[j].cat === qs[0].cat) { contra = j; break; }
+          if (j !== cardRound && qs[j].cat && qs[j].cat === qs[0].cat) { contra = j; break; }
         }
-        if (contra < 0) for (var k = qs.length - 1; k >= 2; k--) { if (k !== cardRound) { contra = k; break; } }
         if (contra > 0) qs[contra].card = { kind: 'contra', back: 0 };
       }
       return Q.updateRoom({
