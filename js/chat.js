@@ -9,7 +9,8 @@
   var msgs = [];
   var unread = 0;
   var open = false;
-  var btn = null, panel = null, listEl = null, inputEl = null;
+  var btn = null, panel = null, listEl = null, inputEl = null, toSel = null;
+  var target = '';   // '' = الكل، أو player_id
 
   function inRoom() { return !!(Q.S.room && Q.S.me.id); }
   function visible() { return inRoom() && Q.S.view !== 'home' && Q.S.view !== 'join' && Q.S.view !== 'joinlink'; }
@@ -29,6 +30,7 @@
     panel.className = 'chatpanel';
     panel.innerHTML =
       '<div class="chathead"><b>دردشة القعدة</b>' +
+        '<select class="chatto" id="chatto" aria-label="تبعت لمين"></select>' +
         '<button class="chatx" type="button" aria-label="اقفل">×</button></div>' +
       '<div class="chatlist" id="chatlist"></div>' +
       '<form class="chatform">' +
@@ -38,6 +40,11 @@
     document.body.appendChild(panel);
     listEl = panel.querySelector('#chatlist');
     inputEl = panel.querySelector('#chatinput');
+    toSel = panel.querySelector('#chatto');
+    toSel.addEventListener('change', function () {
+      target = toSel.value || '';
+      inputEl.placeholder = target ? ('رسالة خاصة لـ' + toSel.options[toSel.selectedIndex].text + '…') : 'اكتب رسالة…';
+    });
     panel.querySelector('.chatx').addEventListener('click', close);
     panel.querySelector('.chatform').addEventListener('submit', function (ev) {
       ev.preventDefault();
@@ -58,6 +65,20 @@
     } catch (e) { return ''; }
   }
 
+  function fillTargets() {
+    if (!toSel) return;
+    var opts = '<option value="">الكل</option>';
+    (Q.S.players || []).forEach(function (p) {
+      if (p.player_id === Q.S.me.id) return;
+      opts += '<option value="' + Q.esc(p.player_id) + '">' + Q.esc(p.name) + '</option>';
+    });
+    if (toSel.innerHTML !== opts) {
+      toSel.innerHTML = opts;
+      toSel.value = target;
+      if (!toSel.value) target = '';
+    }
+  }
+
   function renderList() {
     if (!listEl) return;
     if (!msgs.length) {
@@ -66,8 +87,10 @@
     }
     listEl.innerHTML = msgs.map(function (m) {
       var mine = m.from === Q.S.me.id;
-      return '<div class="chatmsg' + (mine ? ' mine' : '') + '">' +
+      var dm = m.to ? ('خاص · ' + (mine ? ('لـ ' + (m.toName || 'لاعب')) : 'من ' + m.name)) : '';
+      return '<div class="chatmsg' + (mine ? ' mine' : '') + (m.to ? ' dm' : '') + '">' +
         '<div class="chatmeta"><span class="chatname">' + Q.esc(mine ? 'انت' : m.name) + '</span>' +
+        (dm ? '<span class="chatdm">' + Q.esc(dm) + '</span>' : '') +
         '<span class="chattime">' + timeLabel(m.t) + '</span></div>' +
         '<div class="chatbody">' + Q.esc(m.text) + '</div></div>';
     }).join('');
@@ -97,6 +120,12 @@
 
   function send(text) {
     var m = { from: Q.S.me.id, name: Q.S.me.name || 'لاعب', text: text, t: Q.now() };
+    if (target) {
+      var p = null;
+      (Q.S.players || []).forEach(function (x) { if (x.player_id === target) p = x; });
+      m.to = target;
+      m.toName = p ? p.name : 'لاعب';
+    }
     msgs.push(m);
     if (msgs.length > 120) msgs.shift();
     renderList();
@@ -106,6 +135,7 @@
   C.incoming = function (m) {
     if (!m || !m.text) return;
     if (m.from === Q.S.me.id) return;         // رسايلنا بتتضاف وقت الإرسال
+    if (m.to && m.to !== Q.S.me.id) return;   // رسالة خاصة لحد تاني
     msgs.push(m);
     if (msgs.length > 120) msgs.shift();
     if (open) renderList();
@@ -116,6 +146,7 @@
 
   C.refresh = function () {
     build();
+    fillTargets();
     var show = visible();
     btn.style.display = show ? 'flex' : 'none';
     if (!show) { close(); return; }
