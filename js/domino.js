@@ -339,4 +339,79 @@
   }
 
   var lastTurnKey = '';
+
+  D.view = function () {
+    var state = st();
+    if (!state) return '<div class="wait">بنوزّع القطع…</div>';
+    var o = order();
+    var cur = o[state.turn % o.length] || {};
+    var myHand = state.hands[me()] || [];
+    var myTurn = cur.player_id === me() && !state.over;
+    var others = o.filter(function (p) { return p.player_id !== me(); });
+
+    if (lastBoardLen !== state.board.length) {
+      lastBoardLen = state.board.length;
+      if (Q.clack) Q.clack();
+    }
+    var key = (state.round || 1) + ':' + state.turn + ':' + (state.over ? 'x' : '');
+    if (key !== lastTurnKey) {
+      lastTurnKey = key;
+      if (myTurn && Q.beep) Q.beep(true);
+      else if (!state.over && Q.beep) Q.beep(false);
+    }
+
+    var opp = others.map(function (p) {
+      var n2 = (state.hands[p.player_id] || []).length;
+      return '<span class="vchip' + (p.player_id === cur.player_id ? ' talk' : '') + '">' + Q.esc(p.name) + ' · ' + Q.ar(n2) + ' قطعة</span>';
+    }).join('');
+
+    var handHTML = myHand.map(function (t, i) {
+      var sides = playableSides(t, state.left, state.right);
+      var can = myTurn && sides.length;
+      var cls = can ? 'can' : (myTurn ? 'no' : '');
+      var inner = handTile(t[0], t[1], cls);
+      if (can && sides.length > 1) {
+        return '<span class="dwrap">' + inner +
+          '<button class="btn sm dside" data-act="dm-play" data-v="' + i + '" data-s="left">شمال</button>' +
+          '<button class="btn sm dside" data-act="dm-play" data-v="' + i + '" data-s="right">يمين</button></span>';
+      }
+      if (can) return '<button class="dbtn" data-act="dm-play" data-v="' + i + '">' + inner + '</button>';
+      return '<span class="dwrap">' + inner + '</span>';
+    }).join('');
+
+    var controls = '';
+    if (!state.over) {
+      if (myTurn) {
+        var has = canPlay(myHand, state.left, state.right);
+        controls = '<div class="btn-row">' +
+          (has ? '<span class="tiny muted">دوس على قطعة تنزّلها على الطرف المطابق</span>'
+               : (state.boneyard.length ? '<button class="btn" data-act="dm-draw">اسحب من المخزن</button>'
+                                        : '<button class="btn" data-act="dm-pass">عدّي</button>')) +
+          '</div>';
+      } else {
+        controls = '<p class="small muted center">دور ' + Q.esc(cur.name || '') + '…</p>';
+      }
+    } else {
+      var w = Q.playerById(state.winner) || { name: 'لاعب' };
+      controls = '<div class="board"><h3>خلصت الجولة</h3>' +
+        '<p class="small">' + Q.esc(w.name) + ' كسب' + (state.gain ? ' و+ ' + Q.ar(state.gain) + ' نقطة' : '') + '</p></div>' +
+        '<div class="btn-row">' +
+        (state.round < (r().rounds || 3) ? '<button class="btn" data-act="dm-next-round">جولة جديدة</button>' : '') +
+        '<button class="btn ghost" data-act="dm-restart">نلعب تاني من الأول</button></div>';
+    }
+
+    return '<div class="qhead"><span class="sticker brick">دومينو · جولة ' + Q.ar(state.round || 1) + '</span>' +
+      '<span class="tiny muted">' + Q.ar(state.boneyard.length) + ' في المخزن</span></div>' +
+      '<div class="dtable"><div class="dends">' +
+        '<span class="dend">' + Q.ar(state.left) + '</span>' +
+        '<span class="dtips tiny">' + (state.blocked ? 'الطاولة اتقفلت' : (state.over ? 'خلصت' : 'الدور: ' + Q.esc(cur.name || ''))) + '</span>' +
+        '<span class="dend">' + Q.ar(state.right) + '</span></div>' +
+        '<div class="dboardwrap">' + boardSVG(state) + '</div>' +
+      '</div>' +
+      '<div class="dwho">' + opp + '</div>' +
+      '<h3 style="font-size:15px;margin:6px 0 4px">قطعك (' + Q.ar(myHand.length) + ')</h3>' +
+      '<div class="dhand">' + (handHTML || '<span class="small muted">مفيش قطع</span>') + '</div>' +
+      controls +
+      '<p class="tiny muted center" style="margin-top:10px">' + Q.esc((state.log || []).slice(-1)[0] || '') + '</p>';
+  };
 })();
