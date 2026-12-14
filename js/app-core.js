@@ -405,7 +405,7 @@
             return '<button data-act="focus" data-v="' + Q.esc(c) + '" aria-pressed="' + (r.focus === c) + '" style="flex:1 1 auto;font-size:13.5px;min-height:40px;padding:6px 8px">' + Q.esc(c) + '</button>';
           }).join('') +
         '</div></div>' +
-        '<div class="setting"><span class="lbl">عدد الجولات</span><div class="seg" data-seg="rounds">'
+        '<div class="setting"><span class="lbl">عدد الجولات</span><div class="seg" data-seg="rounds">' +
           [5, 10, 15].map(function (n) { return '<button data-act="rounds" data-v="' + n + '" aria-pressed="' + (r.rounds === n) + '">' + Q.ar(n) + '</button>'; }).join('') +
         '</div></div>' +
         '<div class="setting"><span class="lbl">وقت السؤال (ثانية)</span><div class="seg" data-seg="timer">' +
