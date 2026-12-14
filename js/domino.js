@@ -274,21 +274,24 @@
   }
 
   function boardLayout(n) {
-    // مسار بيلف: صف أفقي، وبعده قطعة رأسية عند الطرف، وبعدها صف راجع بالعكس
-    var cells = [];
-    var per = PER_ROW;
-    for (var i = 0; i < n; i++) {
-      var row = Math.floor(i / (per + 1));
-      var k = i % (per + 1);
+    // مسار بيلف زي الثعبان: صف أفقي، وبعده قطعة رأسية بتربط لتحت، وبعدها صف راجع بالعكس
+    var per = PER_ROW, cells = [];
+    var rowH = TH + TW + GAPY * 2;
+    var i = 0, row = 0;
+    while (i < n) {
       var rev = row % 2 === 1;
-      var rowY = row * (TH + TW + GAPY * 2);
-      if (k < per) {
+      var rowY = row * rowH;
+      var count = Math.min(per, n - i);
+      for (var k = 0; k < count && i < n; k++, i++) {
         var col = rev ? (per - 1 - k) : k;
         cells.push({ x: col * (TW + GAPX) + TW / 2, y: rowY + TH / 2, vertical: false });
-      } else {
-        var xv = rev ? -TH / 2 - 4 : per * (TW + GAPX) - GAPX + TH / 2 + 4;
-        cells.push({ x: xv, y: rowY + TH + GAPY + TW / 2, vertical: true });
       }
+      if (i < n) {
+        var lastX = cells[cells.length - 1].x;
+        cells.push({ x: lastX, y: rowY + TH + GAPY + TW / 2, vertical: true });
+        i++;
+      }
+      row++;
     }
     var minX = 0, maxX = 0, maxY = 0;
     cells.forEach(function (c) {
@@ -307,8 +310,8 @@
     state.board.forEach(function (t, i) {
       var c = L.cells[i];
       var r = (jitter(i) * 2 - 1) * 4.5;                  // ميل عشوائي ±4.5 درجة
-      var dx = (jitter(i + 7) * 2 - 1) * 1.8;
-      var dy = (jitter(i + 13) * 2 - 1) * 1.8;
+      var dx = (jitter(i + 7) * 2 - 1) * 1.5;
+      var dy = (jitter(i + 13) * 2 - 1) * 1.2;
       out += tile3D(c.x - L.minX + pad + dx, c.y + pad + dy, t.a, t.b, r, {
         vertical: c.vertical, hot: i === state.board.length - 1
       });
