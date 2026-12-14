@@ -409,12 +409,12 @@
     return '<svg viewBox="0 0 100 100" width="' + s + '" height="' + s + '" aria-hidden="true">' +
       '<defs><filter id="rgh"><feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="2" result="n"/>' +
       '<feDisplacementMap in="SourceGraphic" in2="n" scale="1.6"/></filter></defs>' +
-      '<g filter="url(#rgh)"><circle cx="50" cy="50" r="45" fill="none" stroke="#B23A2E" stroke-width="5"/>' +
-      '<circle cx="50" cy="50" r="37" fill="none" stroke="#B23A2E" stroke-width="1.6"/>' +
+      '<g filter="url(#rgh)"><circle cx="50" cy="50" r="45" fill="none" stroke="#F5C24B" stroke-width="5"/>' +
+      '<circle cx="50" cy="50" r="37" fill="none" stroke="#F5C24B" stroke-width="1.6"/>' +
       '<path id="tp" d="M50,50 m-30,0 a30,30 0 1,1 60,0" fill="none"/>' +
-      '<text font-family="Plex Arabic,sans-serif" font-size="10" font-weight="600" fill="#B23A2E" letter-spacing="1.2">' +
+      '<text font-family="Plex Arabic,sans-serif" font-size="10" font-weight="600" fill="#F5C24B" letter-spacing="1.2">' +
       '<textPath href="#tp" startOffset="6%">لعبة القعدة المصرية</textPath></text>' +
-      '<text x="50" y="57" text-anchor="middle" font-family="Baloo Bhaijaan 2,sans-serif" font-size="30" font-weight="800" fill="#1B1714">قعدة</text>' +
+      '<text x="50" y="57" text-anchor="middle" font-family="Baloo Bhaijaan 2,sans-serif" font-size="30" font-weight="800" fill="#F4F1FF">قعدة</text>' +
       '</g></svg>';
   };
 
