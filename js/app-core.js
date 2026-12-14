@@ -12,6 +12,7 @@
   Q.TRAVEL_INDEX = 98;
   Q.REVEAL_MS = 8000;
   Q.DEFENSE_MS = 75000;
+  Q.DEF_TURN_MS = 30000;   // كل لاعب عنده ٣٠ ثانية صوت حي في جولة الدفاع
   Q.VOTE_MS = 35000;
   Q.DEFRESULT_MS = 9000;
   Q.TRAVEL_MS = 60000;
@@ -203,6 +204,13 @@
 
   /* ---------- الاشتراك اللحظي ---------- */
   var chan = null;
+  var sigQ = [];
+  // توقيع الصوت (WebRTC signalling) ماشي على نفس قناة الغرفة
+  Q.sig = function (payload) {
+    if (!payload) return;
+    if (!chan || !S.online) { if (sigQ.length < 60) sigQ.push(payload); return; }
+    try { chan.send({ type: 'broadcast', event: 'vsig', payload: payload }); } catch (e) {}
+  };
   Q.subscribe = function () {
     if (!S.room || chan) return;
     var code = S.room.code;
@@ -211,8 +219,12 @@
         .on('postgres_changes', { event: '*', schema: 'public', table: 'qd_rooms', filter: 'code=eq.' + code }, debounce)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'qd_players', filter: 'room_code=eq.' + code }, debounce)
         .on('postgres_changes', { event: '*', schema: 'public', table: 'qd_answers', filter: 'room_code=eq.' + code }, debounce)
+        .on('broadcast', { event: 'vsig' }, function (msg) {
+          if (window.QVoice && msg && msg.payload) window.QVoice.onSignal(msg.payload);
+        })
         .subscribe(function (st) {
           S.online = (st === 'SUBSCRIBED');
+          if (S.online && sigQ.length) { var q = sigQ; sigQ = []; q.forEach(function (p) { Q.sig(p); }); }
           render();
         });
     } catch (e) { console.warn('realtime', e); }
@@ -265,7 +277,7 @@
         }
         return Q.updateRoomIf({ status: 'end', phase_started_at: Q.now(), timer_ends_at: null }, { status: 'travel' });
       }).then(function () { busy = false; });
-    } else if (r.status === 'defense' && t >= (r.phase_started_at || 0) + Q.DEFENSE_MS + grace) {
+    } else if (r.status === 'defense' && t >= (r.phase_started_at || 0) + Math.max(1, Q.defenseOrder().length) * Q.DEF_TURN_MS + grace) {
       busy = true;
       Q.updateRoomIf({ status: 'defense_vote', phase_started_at: t, timer_ends_at: t + Q.VOTE_MS }, { status: 'defense', round_index: round }).then(function () { busy = false; });
     } else if (r.status === 'defense_vote' && t >= (r.timer_ends_at || 0) + grace) {
@@ -278,6 +290,25 @@
   };
   setInterval(function () { Q.phaseTick(); }, 600);
   Q.hostTick = Q.phaseTick;
+
+  /* ---------- ترتيب الأدوار في الدفاع (صوت حي) ---------- */
+  Q.defenseOrder = function () {
+    return (S.players || []).slice().sort(function (a, b) {
+      var x = Date.parse(a.joined_at || 0) || 0, y = Date.parse(b.joined_at || 0) || 0;
+      if (x !== y) return x - y;
+      return String(a.player_id) < String(b.player_id) ? -1 : 1;
+    });
+  };
+  Q.defenseTurn = function () {
+    var r = S.room;
+    if (!r || r.status !== 'defense') return null;
+    var order = Q.defenseOrder();
+    if (!order.length) return null;
+    var el = Math.max(0, Q.now() - (r.phase_started_at || 0));
+    var i = Math.floor(el / Q.DEF_TURN_MS);
+    if (i >= order.length) return { i: order.length, total: order.length, player: null, left: 0, order: order };
+    return { i: i, total: order.length, player: order[i], left: Math.max(0, Q.DEF_TURN_MS - (el % Q.DEF_TURN_MS)), order: order };
+  };
 
   Q.scoreRound = function (roundIdx) {
     var r = S.room, qi = (roundIdx == null ? r.round_index : roundIdx);
@@ -447,6 +478,11 @@
 
     if (app.innerHTML !== html) app.innerHTML = html;
     if (Q.afterRender) Q.afterRender();
+    if (window.QVoice) {
+      var turn = Q.defenseTurn();
+      window.QVoice.duck(!!turn && !!turn.player && turn.player.player_id === S.me.id);
+      window.QVoice.refresh();
+    }
   }
   Q.render = render;
 
