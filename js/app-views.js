@@ -395,4 +395,5 @@
   /* التشغيل */
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { Q.boot(); });
   else Q.boot();
+  Q.board = board;
 })();
