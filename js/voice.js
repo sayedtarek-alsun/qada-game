@@ -22,6 +22,8 @@
   var starting = false;
   var bar = null, sinks = null, raf = null, loopT = null;
   var retried = {};
+  var born = {};      // وقت إنشاء الاتصال بكل قرين
+  var stuck = {};     // القرين مش واصل بعد ١٢ ثانية
   var LOG = [];
   function log(x) { LOG.push((Date.now() % 100000) + ' ' + x); if (LOG.length > 60) LOG.shift(); }
   var PREF = 'qada.mic';
@@ -86,7 +88,7 @@
     if (pc[id]) return pc[id];
     var p;
     try { p = new RTCPeerConnection(RTC_CFG); } catch (e) { return null; }
-    pc[id] = p;
+    pc[id] = p; born[id] = Date.now();
     if (localStream) attachLocal(p);
     p.onicecandidate = function (ev) {
       if (ev.candidate) { log('ice-out ' + id + ' ' + (ev.candidate.candidate || '').slice(0, 24)); sig('ice', id, ev.candidate.toJSON ? ev.candidate.toJSON() : ev.candidate); }
@@ -98,6 +100,7 @@
     };
     p.onconnectionstatechange = function () {
       var s = p.connectionState;
+      if (s === 'connected') { stuck[id] = false; draw(); }
       if (s === 'failed' || s === 'closed') {
         if (!retried[id]) { retried[id] = true; teardown(id); setTimeout(function () { if (voices[id] && on) ensurePeer(id); }, 1500); }
       }
@@ -125,6 +128,7 @@
   }
 
   function teardown(id) {
+    delete born[id]; delete stuck[id];
     if (pc[id]) { try { pc[id].close(); } catch (e) {} delete pc[id]; }
     if (audioEl[id]) { try { audioEl[id].srcObject = null; audioEl[id].remove(); } catch (e) {} delete audioEl[id]; }
     delete remoteAna[id]; delete levels[id]; delete retried[id];
@@ -305,9 +309,10 @@
       var id = p.player_id, mine = id === me();
       var talking = (mine ? on && !muted && !ducked : voices[id] && !muteMap[id]) && (levels[id] || 0) > 0.05;
       var has = mine ? on : !!voices[id];
-      return '<span class="vchip' + (talking ? ' talk' : '') + (has ? '' : ' off') + '">' +
+      var bad = !mine && stuck[id];
+      return '<span class="vchip' + (talking ? ' talk' : '') + (has ? '' : ' off') + (bad ? ' bad' : '') + '">' +
         '<i class="vdot" style="background:' + Q.color(p.color) + '"></i>' + Q.esc(p.name) +
-        (has && !(mine ? muted : muteMap[id]) ? '' : '<b class="vmute">صامت</b>') +
+        (bad ? '<b class="vmute">مش واصل</b>' : (has && !(mine ? muted : muteMap[id]) ? '' : '<b class="vmute">صامت</b>')) +
         '</span>';
     }).join('');
     bar.innerHTML =
@@ -330,6 +335,12 @@
 
   function tick() {
     if (!inRoom()) return;
+    Object.keys(pc).forEach(function (id) {
+      if (!stuck[id] && born[id] && Date.now() - born[id] > 12000 && pc[id].connectionState !== 'connected') {
+        stuck[id] = true;
+        if (Q.toast) Q.toast('الصوت مش واصل مع ' + ((Q.playerById(id) || {}).name || 'لاعب') + '. جرّبوا نفس الواي فاي.', 5000);
+      }
+    });
     var changed = false;
     var lv = rms(localAna);
     if (Math.abs(lv - localLevel) > 0.02) { localLevel = lv; changed = true; }
