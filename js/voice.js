@@ -89,8 +89,9 @@
     pc[id] = p;
     if (localStream) attachLocal(p);
     p.onicecandidate = function (ev) {
-      if (ev.candidate) sig('ice', id, ev.candidate.toJSON ? ev.candidate.toJSON() : ev.candidate);
+      if (ev.candidate) { log('ice-out ' + id + ' ' + (ev.candidate.candidate || '').slice(0, 24)); sig('ice', id, ev.candidate.toJSON ? ev.candidate.toJSON() : ev.candidate); }
     };
+    p.onicegatheringstatechange = function () { log('gather ' + p.iceGatheringState + ' ' + id); };
     p.ontrack = function (ev) {
       var st = (ev.streams && ev.streams[0]) || new MediaStream([ev.track]);
       hookRemote(id, st);
@@ -179,7 +180,10 @@
       } else { log('answer-no-pc state=' + (p2 && p2.signalingState)); }
     } else if (m.kind === 'ice') {
       var p3 = pc[from];
-      if (p3 && m.data) { try { p3.addIceCandidate(m.data).catch(function (e) { log('ice-fail ' + e); }); } catch (e) { log('ice-throw ' + e); } }
+      if (p3 && m.data) {
+        log('ice-in ' + String((m.data && m.data.candidate) || '').slice(0, 24));
+        try { p3.addIceCandidate(m.data).catch(function (e) { log('ice-fail ' + e); }); } catch (e) { log('ice-throw ' + e); }
+      } else { log('ice-no-pc'); }
     } else if (m.kind === 'state') {
       voices[from] = true; muteMap[from] = !!(m.data && m.data.muted);
       draw();
