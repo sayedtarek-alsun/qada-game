@@ -546,7 +546,7 @@
     if (window.QVoice) window.QVoice.leave();
     Q.stopPolling();
     Q.clearSession();
-    S.room = null; S.players = []; S.answers = [];
+    S.room = null; S.players = []; S.answers = []; S.resume = null;
     S.me = { id: null, name: lastName(), isHost: false, hostSecret: null };
     S.view = 'home'; S.err = ''; S.online = false;
     try { history.replaceState(null, '', location.pathname); } catch (e) {}
