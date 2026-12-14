@@ -167,10 +167,16 @@
     });
   };
 
-  Q.answer = function (choice, confident) {
+  Q.answer = function (choice, confident, roundIdx) {
     if (!S.room) return;
+    var r0 = S.room;
+    var idx = (roundIdx == null ? r0.round_index : roundIdx);
+    // لازم الإجابة تتحسب على نفس الجولة اللي السؤال اتعرض فيها. لو الشاشة قديمة، بنرفض
+    // عشان ما نكتبش اختيار سؤال على جولة تانية (ده كان بيخلي إجابة صح تتحسب غلط).
+    if (r0.status !== 'q' || idx !== r0.round_index) { Q.toast('الجولة دي اتقفلت'); return; }
+    if (Q.now() > (r0.timer_ends_at || 0) + 800) { Q.toast('الوقت خلص'); return; }
     var row = {
-      room_code: S.room.code, round_index: S.room.round_index, player_id: S.me.id,
+      room_code: r0.code, round_index: idx, player_id: S.me.id,
       choice: choice, confident: !!confident
     };
     sb.from('qd_answers').upsert(row, { onConflict: 'room_code,round_index,player_id' }).then(function (r) {
@@ -186,7 +192,8 @@
 
   Q.setConfident = function (v) {
     var a = myAnswer();
-    Q.answer(a ? a.choice : null, v);
+    if (!a || a.choice == null) { Q.toast('اختار إجابة الأول'); return; }
+    Q.answer(a.choice, v, a.round_index);
   };
 
   /* ---------- الاشتراك اللحظي ---------- */
@@ -279,7 +286,7 @@
       rows.forEach(function (a) { if (a.choice != null && counts[a.choice] != null) counts[a.choice]++; });
       var least = 0, most = 0;
       for (var ci = 1; ci < 4; ci++) { if (counts[ci] < counts[least]) least = ci; if (counts[ci] > counts[most]) most = ci; }
-      var ups = rows.map(function (a) {
+      var ptsOf = function (a) {
         var pts = 0;
         if (a.choice != null && a.choice === correct) pts = a.confident ? 150 : 100;
         else if (a.confident) pts = -25;
@@ -287,10 +294,22 @@
         else if (a.choice != null && card === 'half') pts = Math.round(pts / 2);
         if (a.choice != null && card === 'brave' && a.choice === least && counts[least] < Math.max(counts[most], 1)) pts += 50;
         if (a.choice != null && card === 'crowd' && a.choice === most && counts[most] > 0) pts += 40;
-        a.points = pts;
-        return sb.from('qd_answers').update({ points: pts }).eq('room_code', r.code).eq('round_index', qi).eq('player_id', a.player_id);
-      });
-      return Promise.all(ups);
+        return pts;
+      };
+      var writeAll = function (list) {
+        return Promise.all(list.map(function (a) {
+          var pts = ptsOf(a);
+          a.points = pts;
+          return sb.from('qd_answers').update({ points: pts }).eq('room_code', r.code).eq('round_index', qi).eq('player_id', a.player_id);
+        }));
+      };
+      return writeAll(rows);
+    }).then(function () {
+      // لفة تانية: أي إجابة وصلت في نفس اللحظة اللي الحساب كان شغال فيها بتتحسب كمان
+      return sb.from('qd_answers').select('*').eq('room_code', r.code).eq('round_index', qi);
+    }).then(function (res2) {
+      if (res2.error) throw res2.error;
+      return writeAll(res2.data || []);
     }).then(function () {
       return sb.from('qd_answers').select('*').eq('room_code', r.code);
     }).then(function (res) {
