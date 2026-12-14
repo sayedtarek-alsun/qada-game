@@ -580,3 +580,22 @@ body:not(.hasvoice) .chatbtn{bottom:calc(16px + env(safe-area-inset-bottom))}
 .dtile.can{outline:2px solid var(--gold);box-shadow:0 0 0 4px rgba(245,194,75,.2)}
 .dtile.no{opacity:.55}
 .dside{min-height:34px;padding:0 10px;font-size:12.5px}
+
+/* ترابيزة الدومينو — خشب داكن في هوية قعدة */
+.dtable{
+  border-radius:20px;padding:10px;margin:6px 0 10px;
+  background:
+    repeating-linear-gradient(96deg, rgba(255,255,255,.035) 0 2px, rgba(0,0,0,.05) 2px 7px),
+    repeating-linear-gradient(90deg, rgba(0,0,0,.18) 0 3px, rgba(255,255,255,.02) 3px 26px),
+    linear-gradient(180deg,#3A2418 0%,#2A1810 55%,#1C1009 100%);
+  border:1px solid rgba(245,194,75,.22);
+  box-shadow:inset 0 2px 18px rgba(0,0,0,.6), 0 10px 26px rgba(0,0,0,.45);
+}
+.dboardwrap{overflow-x:auto;overflow-y:hidden;padding:6px 2px}
+.dsvg{display:block;margin-inline:auto}
+.dtileSvg{filter:drop-shadow(0 3px 5px rgba(0,0,0,.55))}
+.dtileSvg.hot{filter:drop-shadow(0 0 8px rgba(245,194,75,.75))}
+.dtileSvg.can{outline:none;filter:drop-shadow(0 0 7px rgba(245,194,75,.85))}
+.dtileSvg.no{opacity:.5}
+.dends .dend{background:rgba(0,0,0,.35)}
+.dends .dtips{color:rgba(245,225,190,.85)}
