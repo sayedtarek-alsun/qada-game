@@ -411,6 +411,7 @@ input[type=text]::placeholder,textarea::placeholder{color:rgba(240,237,255,.62)}
 .vchip.off{opacity:.55}
 .vchip .vdot{width:8px;height:8px;border-radius:50%;display:inline-block}
 .vchip .vmute{font-size:11px;font-weight:700;color:var(--ink35);opacity:.8}
+.vchip.bad{border-color:rgba(255,107,107,.6);background:rgba(255,107,107,.12)}
 .vchip.talk{border-color:rgba(59,214,168,.7);background:rgba(59,214,168,.16);color:var(--ink)}
 body.hasvoice .poster{padding-bottom:124px}
 
