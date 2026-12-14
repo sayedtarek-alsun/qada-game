@@ -375,9 +375,10 @@
       var cls = can ? 'can' : (myTurn ? 'no' : '');
       var inner = handTile(t[0], t[1], cls);
       if (can && sides.length > 1) {
-        return '<span class="dwrap">' + inner +
+        return '<span class="dwrap">' + inner + '<span class="dsides">' +
           '<button class="btn sm dside" data-act="dm-play" data-v="' + i + '" data-s="left">شمال</button>' +
-          '<button class="btn sm dside" data-act="dm-play" data-v="' + i + '" data-s="right">يمين</button></span>';
+          '<button class="btn sm dside" data-act="dm-play" data-v="' + i + '" data-s="right">يمين</button>' +
+          '</span></span>';
       }
       if (can) return '<button class="dbtn" data-act="dm-play" data-v="' + i + '">' + inner + '</button>';
       return '<span class="dwrap">' + inner + '</span>';
