@@ -9,10 +9,18 @@
 
   Q.sb = sb;
   Q.DEF_INDEX = 99;
+  Q.TRAVEL_INDEX = 98;
   Q.REVEAL_MS = 8000;
   Q.DEFENSE_MS = 75000;
   Q.VOTE_MS = 35000;
   Q.DEFRESULT_MS = 9000;
+  Q.TRAVEL_MS = 60000;
+  Q.CARD_TEXT = {
+    double: 'كارت مفاجأة: الجولة دي النقط مضاعفة',
+    half: 'كارت مفاجأة: الجولة دي النقط نص',
+    brave: 'كارت مفاجأة: اللي يختار أقل إجابة شعبية ياخد +٥٠',
+    crowd: 'كارت مفاجأة: اللي يوافق الأغلبية ياخد +٤٠'
+  };
 
   /* ---------- أدوات ---------- */
   var AR = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
@@ -237,6 +245,14 @@
     } else if (r.status === 'reveal' && t >= (r.phase_started_at || 0) + Q.REVEAL_MS + grace) {
       busy = true;
       Q.nextPhase(round).then(function () { busy = false; });
+    } else if (r.status === 'travel' && t >= (r.phase_started_at || 0) + Q.TRAVEL_MS + grace) {
+      busy = true;
+      Q.scoreTravel().then(function () {
+        if (r.defense && S.players.length >= 2) {
+          return Q.updateRoomIf({ status: 'defense', phase_started_at: Q.now(), timer_ends_at: null }, { status: 'travel' });
+        }
+        return Q.updateRoomIf({ status: 'end', phase_started_at: Q.now(), timer_ends_at: null }, { status: 'travel' });
+      }).then(function () { busy = false; });
     } else if (r.status === 'defense' && t >= (r.phase_started_at || 0) + Q.DEFENSE_MS + grace) {
       busy = true;
       Q.updateRoomIf({ status: 'defense_vote', phase_started_at: t, timer_ends_at: t + Q.VOTE_MS }, { status: 'defense', round_index: round }).then(function () { busy = false; });
@@ -258,10 +274,19 @@
       var rows = res.data || [];
       var q = (r.questions || [])[qi];
       var correct = q ? q.best : -1;
+      var card = q && q.card && q.card.kind !== 'contra' ? q.card.kind : null;
+      var counts = [0, 0, 0, 0];
+      rows.forEach(function (a) { if (a.choice != null && counts[a.choice] != null) counts[a.choice]++; });
+      var least = 0, most = 0;
+      for (var ci = 1; ci < 4; ci++) { if (counts[ci] < counts[least]) least = ci; if (counts[ci] > counts[most]) most = ci; }
       var ups = rows.map(function (a) {
         var pts = 0;
         if (a.choice != null && a.choice === correct) pts = a.confident ? 150 : 100;
         else if (a.confident) pts = -25;
+        if (a.choice != null && card === 'double') pts = pts * 2;
+        else if (a.choice != null && card === 'half') pts = Math.round(pts / 2);
+        if (a.choice != null && card === 'brave' && a.choice === least && counts[least] < Math.max(counts[most], 1)) pts += 50;
+        if (a.choice != null && card === 'crowd' && a.choice === most && counts[most] > 0) pts += 40;
         a.points = pts;
         return sb.from('qd_answers').update({ points: pts }).eq('room_code', r.code).eq('round_index', qi).eq('player_id', a.player_id);
       });
@@ -295,12 +320,36 @@
       return Q.updateRoomIf({ status: 'q', round_index: next, phase_started_at: t, timer_ends_at: t + r.timer_seconds * 1000 }, { status: 'reveal', round_index: cur })
         .then(function () { return Q.syncAll(); });
     }
-    if (r.defense && S.players.length >= 2) {
-      return Q.updateRoomIf({ status: 'defense', round_index: next, phase_started_at: t, timer_ends_at: null }, { status: 'reveal', round_index: cur })
-        .then(function () { return Q.syncAll(); });
-    }
+    return Q.updateRoomIf({ status: 'travel', round_index: next, phase_started_at: t, timer_ends_at: null }, { status: 'reveal', round_index: cur })
+      .then(function () { return Q.syncAll(); });
     return Q.updateRoomIf({ status: 'end', round_index: next, phase_started_at: t, timer_ends_at: null }, { status: 'reveal', round_index: cur })
       .then(function () { return Q.syncAll(); });
+  };
+
+  // جولة «لو رجع بيك الزمن»: المشاركة لوحدها بتدي نقط، وتغيير القرار مش بيتعاقب عليه
+  Q.scoreTravel = function () {
+    var r = S.room;
+    return sb.from('qd_answers').select('*').eq('room_code', r.code).eq('round_index', Q.TRAVEL_INDEX).then(function (res) {
+      if (res.error) throw res.error;
+      var rows = res.data || [];
+      return Promise.all(rows.map(function (a) {
+        var pts = a.choice != null ? 40 : 0;
+        return sb.from('qd_answers').update({ points: pts }).eq('room_code', r.code).eq('round_index', Q.TRAVEL_INDEX).eq('player_id', a.player_id);
+      }));
+    }).then(function () { return Q.recomputeTotals(); });
+  };
+
+  // مجموع كل النقط من صفوف الإجابات نفسها
+  Q.recomputeTotals = function () {
+    var r = S.room;
+    return sb.from('qd_answers').select('*').eq('room_code', r.code).then(function (res) {
+      if (res.error) throw res.error;
+      var all = res.data || [];
+      return Promise.all(S.players.map(function (p) {
+        var score = all.filter(function (a) { return a.player_id === p.player_id; }).reduce(function (x, a) { return x + (a.points || 0); }, 0);
+        return sb.from('qd_players').update({ score: score }).eq('room_code', r.code).eq('player_id', p.player_id);
+      }));
+    });
   };
 
   Q.scoreDefense = function () {
@@ -363,6 +412,7 @@
     else if (S.room.status === 'lobby') html = Q.viewLobby();
     else if (S.room.status === 'q') html = Q.viewQuestion();
     else if (S.room.status === 'reveal') html = Q.viewReveal();
+    else if (S.room.status === 'travel') html = Q.viewTravel();
     else if (S.room.status === 'defense') html = Q.viewDefense();
     else if (S.room.status === 'defense_vote') html = Q.viewDefenseVote();
     else if (S.room.status === 'defense_result') html = Q.viewDefenseResult();
@@ -528,6 +578,18 @@
       var qs = res.data || [];
       if (!qs.length) throw new Error('no-questions');
       var t = Q.now();
+      // كارت مفاجأة في جولة في النص، وجولة تناقض بترجّع نفس المبدأ اللي بدأت بيه
+      if (qs.length >= 3) {
+        var kinds = ['double', 'half', 'brave', 'crowd'];
+        var cardRound = 1 + Math.floor(Math.random() * (qs.length - 2));
+        qs[cardRound].card = { kind: kinds[Math.floor(Math.random() * kinds.length)] };
+        var contra = -1;
+        for (var j = qs.length - 1; j >= 2; j--) {
+          if (j !== cardRound && qs[j].cat === qs[0].cat) { contra = j; break; }
+        }
+        if (contra < 0) for (var k = qs.length - 1; k >= 2; k--) { if (k !== cardRound) { contra = k; break; } }
+        if (contra > 0) qs[contra].card = { kind: 'contra', back: 0 };
+      }
       return Q.updateRoom({
         status: 'q', round_index: 0, questions: qs, rounds: Math.min(r.rounds, qs.length),
         phase_started_at: t, timer_ends_at: t + r.timer_seconds * 1000
