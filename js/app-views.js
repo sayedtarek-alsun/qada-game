@@ -230,7 +230,7 @@
       }
     });
     S.answers.forEach(function (a) { if (a.round_index === Q.DEF_INDEX && a.defense_vote_for === p.player_id) votes++; });
-    var defensePts = votes * 50;
+    var defensePts = defRows.reduce(function (x, a) { return x + (a.points || 0); }, 0);
     return { roundPts: roundPts, defensePts: defensePts, travel: travel, votes: votes, right: right, confidentRight: confidentRight, changed: changed, total: roundPts + defensePts + travel };
   }
 
