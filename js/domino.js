@@ -219,6 +219,12 @@
     if (act === 'dm-pass') { D.pass(); return true; }
     if (act === 'dm-next-round') { D.nextRound(); return true; }
     if (act === 'dm-restart') { D.start(); return true; }
+    if (act === 'dm-zoom') {
+      var z = +v;
+      zoom = (z === 0) ? 1 : Math.min(2.2, Math.max(0.7, zoom + z * 0.2));
+      Q.render();
+      return true;
+    }
     return false;
   };
 
@@ -354,6 +360,7 @@
   }
 
   var lastTurnKey = '';
+  var zoom = 1;   // تكبير الطاولة (زي أزرار + / - / رجّع)
 
   D.view = function () {
     var state = st();
@@ -377,7 +384,12 @@
 
     var opp = others.map(function (p) {
       var n2 = (state.hands[p.player_id] || []).length;
-      return '<span class="vchip' + (p.player_id === cur.player_id ? ' talk' : '') + '">' + Q.esc(p.name) + ' · ' + Q.ar(n2) + ' قطعة</span>';
+      var backs = '';
+      for (var b = 0; b < Math.min(n2, 7); b++) backs += '<i class="dback"></i>';
+      return '<div class="dop' + (p.player_id === cur.player_id ? ' talk' : '') + '">' +
+        '<span class="dopname">' + Q.esc(p.name) + '</span>' +
+        '<span class="dopn tiny">' + Q.ar(n2) + ' قطعة</span>' +
+        '<span class="dopbacks">' + (backs || '<i class="dback off"></i>') + '</span></div>';
     }).join('');
 
     var handHTML = myHand.map(function (t, i) {
@@ -418,11 +430,16 @@
 
     return '<div class="qhead"><span class="sticker brick">دومينو · جولة ' + Q.ar(state.round || 1) + '</span>' +
       '<span class="tiny muted">' + Q.ar(state.boneyard.length) + ' في المخزن</span></div>' +
-      '<div class="dtable"><div class="dends">' +
-        '<span class="dend">' + Q.ar(state.left) + '</span>' +
-        '<span class="dtips tiny">' + (state.blocked ? 'الطاولة اتقفلت' : (state.over ? 'خلصت' : 'الدور: ' + Q.esc(cur.name || ''))) + '</span>' +
-        '<span class="dend">' + Q.ar(state.right) + '</span></div>' +
-        '<div class="dboardwrap">' + boardSVG(state) + '</div>' +
+      '<div class="dtable">' +
+        '<div class="dendbig l">' + Q.ar(state.left) + '</div>' +
+        '<div class="dendbig r">' + Q.ar(state.right) + '</div>' +
+        '<div class="dboardwrap" style="--dz:' + zoom.toFixed(2) + '">' + boardSVG(state) + '</div>' +
+        '<div class="dzoom">' +
+          '<button class="dzbtn" data-act="dm-zoom" data-v="1" aria-label="كبّر">+</button>' +
+          '<button class="dzbtn" data-act="dm-zoom" data-v="0" aria-label="رجّع">⟲</button>' +
+          '<button class="dzbtn" data-act="dm-zoom" data-v="-1" aria-label="صغّر">−</button>' +
+        '</div>' +
+        '<p class="dtips tiny center">' + (state.blocked ? 'الطاولة اتقفلت' : (state.over ? 'خلصت' : 'الدور: ' + Q.esc(cur.name || ''))) + '</p>' +
       '</div>' +
       '<div class="dwho">' + opp + '</div>' +
       '<h3 style="font-size:15px;margin:6px 0 4px">قطعك (' + Q.ar(myHand.length) + ')</h3>' +
