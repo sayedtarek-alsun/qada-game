@@ -359,11 +359,13 @@
       var rows = res.data || [];
       var counts = {};
       rows.forEach(function (a) { if (a.defense_vote_for) counts[a.defense_vote_for] = (counts[a.defense_vote_for] || 0) + 1; });
+      // نقط الدفاع بتتكتب على صف اللاعب نفسه، والمجموع بيتحسب من الصفوف — عشان شاشة النتيجة ما تتناقضش
       return Promise.all(S.players.map(function (p) {
         var bonus = (counts[p.player_id] || 0) * 50;
-        if (!bonus) return null;
-        return sb.from('qd_players').update({ score: (p.score || 0) + bonus }).eq('room_code', r.code).eq('player_id', p.player_id);
+        return sb.from('qd_answers').update({ points: bonus }).eq('room_code', r.code).eq('round_index', Q.DEF_INDEX).eq('player_id', p.player_id);
       }));
+    }).then(function () {
+      return Q.recomputeTotals();
     }).then(function () {
       return Q.updateRoomIf({ status: 'defense_result', phase_started_at: t, timer_ends_at: null }, { status: 'defense_vote' });
     }).then(function () { return Q.syncAll(); }).catch(fail);
