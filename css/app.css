@@ -431,3 +431,26 @@ body.hasvoice .poster{padding-bottom:124px}
   font-size:14.5px;font-weight:600;padding:10px 14px;border-radius:14px;margin:0 0 10px;
   background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--ink60)
 }
+
+/* ===== الخروج من القعدة ===== */
+.leavebtn{
+  font-family:var(--display);font-weight:700;font-size:13px;color:var(--ink60);
+  padding:5px 12px;border-radius:999px;cursor:pointer;margin-inline-start:8px;
+  background:rgba(255,255,255,.05);border:1px solid var(--line);min-height:32px;
+}
+.leavebtn:active{transform:translateY(1px)}
+.sheet-wrap{
+  position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;
+  padding:20px;background:rgba(6,5,18,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+}
+.sheet{
+  width:100%;max-width:380px;padding:20px 18px;border-radius:22px;
+  background:linear-gradient(180deg,var(--card2),var(--card));
+  border:1px solid var(--line2);box-shadow:var(--glow-soft);
+}
+.sheet h3{margin:0 0 8px;font-size:21px}
+.sheet p{margin:0 0 16px;line-height:1.7}
+.btn.danger{
+  background:linear-gradient(180deg,rgba(255,107,107,.9),rgba(214,72,72,.9));
+  color:#2A0C0C;border:1px solid rgba(255,150,150,.5);
+}
