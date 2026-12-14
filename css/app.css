@@ -668,3 +668,37 @@ body:not(.hasvoice) .chatbtn{bottom:calc(16px + env(safe-area-inset-bottom))}
   border:1px solid rgba(0,0,0,.22);box-shadow:0 1px 2px rgba(0,0,0,.35);
 }
 .dback.off{opacity:.25}
+
+/* ===== هيدر مرتب على الموبايل + قائمة ===== */
+.hmenu{position:relative;display:inline-flex}
+.hmenu>summary{
+  list-style:none;cursor:pointer;width:34px;height:34px;border-radius:999px;
+  display:inline-flex;align-items:center;justify-content:center;
+  font-family:var(--display);font-weight:800;font-size:20px;line-height:1;color:var(--ink60);
+  background:rgba(255,255,255,.05);border:1px solid var(--line);
+}
+.hmenu>summary::-webkit-details-marker{display:none}
+.hmenu[open]>summary{background:rgba(255,255,255,.12);color:var(--ink)}
+.hmenubody{
+  position:absolute;top:42px;left:0;z-index:80;display:flex;flex-direction:column;gap:6px;
+  padding:8px;border-radius:16px;min-width:150px;
+  background:linear-gradient(180deg,var(--card2),var(--card));
+  border:1px solid var(--line2);box-shadow:0 16px 34px rgba(0,0,0,.55);
+}
+.hmenubody .leavebtn{margin:0;width:100%;justify-content:center;text-align:center}
+
+/* ===== الدومينو على الموبايل ===== */
+@media (max-width:430px){
+  .bar{padding-block:6px}
+  .brand-word{font-size:19px}
+  .dboardwrap{max-height:31vh;display:flex;justify-content:center;align-items:flex-start}
+  .dsvg{max-height:31vh;width:auto;height:auto}
+  .dtable{padding:8px 6px 4px}
+  .dendbig{font-size:38px;top:2px}
+  .dhand{gap:6px;margin-bottom:8px}
+  .dtileSvg{width:62px;height:auto}
+  .dhand .dside{min-height:30px;padding:0 8px;font-size:12px}
+  .dwho{margin:6px 0 4px}
+  .dop{flex:1 1 44%;min-width:0;padding:6px 8px}
+  .dzbtn{width:32px;height:32px;font-size:17px;border-radius:10px}
+}
