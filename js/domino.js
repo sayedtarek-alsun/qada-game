@@ -223,7 +223,7 @@
   };
 
   /* ============ العرض ============ */
-  var TW = 66, TH = 34, GAPX = 6, GAPY = 14, PER_ROW = 5, THICK = 6;
+  var TW = 66, TH = 34, GAPX = 6, GAPY = 32, PER_ROW = 5, THICK = 6;
   function jitter(i) { return Math.abs((Math.sin(i * 12.9898) * 43758.5453) % 1); }   // عشوائي ثابت لكل قطعة
 
   function pipSVG(cx, cy, halfW, halfH, n, idp) {
@@ -273,9 +273,9 @@
     return g;
   }
 
-  function boardLayout(n) {
+  function boardLayout(board) {
     // مسار بيلف زي الثعبان: صف أفقي، وبعده قطعة رأسية بتربط لتحت، وبعدها صف راجع بالعكس
-    var per = PER_ROW, cells = [];
+    var per = PER_ROW, cells = [], n = board.length;
     var rowH = TH + TW + GAPY * 2;
     var i = 0, row = 0;
     while (i < n) {
@@ -284,36 +284,46 @@
       var count = Math.min(per, n - i);
       for (var k = 0; k < count && i < n; k++, i++) {
         var col = rev ? (per - 1 - k) : k;
-        cells.push({ x: col * (TW + GAPX) + TW / 2, y: rowY + TH / 2, vertical: false });
+        cells.push({ x: col * (TW + GAPX) + TW / 2, y: rowY + TH / 2, vertical: false, rev: rev, idx: i });
       }
       if (i < n) {
         var lastX = cells[cells.length - 1].x;
-        cells.push({ x: lastX, y: rowY + TH + GAPY + TW / 2, vertical: true });
+        cells.push({ x: lastX + (rev ? -1 : 1) * ((TW - TH) / 2), y: rowY + TH + GAPY + TW / 2, vertical: true, rev: false, idx: i });
         i++;
       }
       row++;
     }
-    var minX = 0, maxX = 0, maxY = 0;
+    // الدبل بيتحط بالعرض على الخط، والباقي في اتجاه الخط
     cells.forEach(function (c) {
-      var w2 = c.vertical ? TH : TW, h2 = c.vertical ? TW : TH;
+      var t = board[c.idx] || { a: 0, b: 0 };
+      c.dbl = (t.a === t.b);
+      c.drawVertical = c.dbl ? !c.vertical : c.vertical;
+    });
+    var minX = 0, maxX = 0, minY = 0, maxY = 0;
+    cells.forEach(function (c) {
+      var w2 = c.drawVertical ? TH : TW, h2 = c.drawVertical ? TW : TH;
       minX = Math.min(minX, c.x - w2 / 2); maxX = Math.max(maxX, c.x + w2 / 2);
+      minY = Math.min(minY, c.y - h2 / 2);
       maxY = Math.max(maxY, c.y + h2 / 2 + THICK + 6);
     });
-    return { cells: cells, minX: minX, maxX: maxX, maxY: maxY };
+    return { cells: cells, minX: minX, maxX: maxX, minY: minY, maxY: maxY };
   }
 
   function boardSVG(state) {
-    var L = boardLayout(state.board.length);
-    var pad = 10;
-    var W = (L.maxX - L.minX) + pad * 2, H = L.maxY + pad * 2;
+    var L = boardLayout(state.board);
+    var pad = 12;
+    var W = (L.maxX - L.minX) + pad * 2, H = (L.maxY - L.minY) + pad * 2;
     var out = '';
     state.board.forEach(function (t, i) {
       var c = L.cells[i];
       var r = (jitter(i) * 2 - 1) * 4.5;                  // ميل عشوائي ±4.5 درجة
-      var dx = (jitter(i + 7) * 2 - 1) * 2.2;
-      var dy = (jitter(i + 13) * 2 - 1) * 2.4;
-      out += tile3D(c.x - L.minX + pad + dx, c.y + pad + dy, t.a, t.b, r, {
-        vertical: c.vertical, hot: i === state.board.length - 1
+      var dx = (jitter(i + 7) * 2 - 1) * 1.5;
+      var dy = (jitter(i + 13) * 2 - 1) * 1.5;
+      // في الصف الراجع القطعة بتتقلب أفقياً عشان طرفها اللي في اتجاه المسار يبقى صح
+      var a = t.a, b = t.b;
+      if (c.rev && !c.vertical) { a = t.b; b = t.a; }
+      out += tile3D(c.x - L.minX + pad + dx, c.y - L.minY + pad + dy, a, b, r, {
+        vertical: c.drawVertical, hot: i === state.board.length - 1
       });
     });
     return '<svg class="dsvg" viewBox="0 0 ' + W.toFixed(0) + ' ' + H.toFixed(0) + '" width="' + W.toFixed(0) + '" height="' + H.toFixed(0) + '" preserveAspectRatio="xMidYMin meet">' +
