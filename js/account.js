@@ -11,6 +11,7 @@
   var ready = null;      // null = لسه، true/false بعد أول محاولة
   var panel = null;
   var friends = [];      // [{key,name,state,status,last_seen,dir}]
+  var searchResults = null;  // نتايج البحث بالاسم [{player_key,name,status,last_seen}]
   var timer = null;
 
   function sb() { return Q.sb; }
@@ -93,19 +94,50 @@
     }).catch(function () { ready = false; return []; });
   }
 
-  A.addFriend = function (rawKey) {
-    var k = String(rawKey || '').trim().toUpperCase();
+  function normDigits(str) {
+    return String(str || '')
+      .replace(/[\u0660-\u0669]/g, function (d) { return String('\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669'.indexOf(d)); })
+      .replace(/[\u06F0-\u06F9]/g, function (d) { return String('\u06F0\u06F1\u06F2\u06F3\u06F4\u06F5\u06F6\u06F7\u06F8\u06F9'.indexOf(d)); });
+  }
+
+  // يبعت طلب صداقة بكود معروف
+  function sendByKey(rawKey, shownName) {
+    var k = normDigits(rawKey).replace(/\s+/g, '').toUpperCase().replace(/^QD-?/, 'QD-');
     if (!/^QD-[A-Z0-9]{4}$/.test(k)) { toast('الكود شكله QD-XXXX'); return Promise.resolve(false); }
     if (k === myKey()) { toast('ده كودك انت'); return Promise.resolve(false); }
+    var known = friends.filter(function (f) { return f.key === k; })[0];
+    if (known) {
+      toast(known.state === 'accepted' ? 'انتوا أصحاب خلاص' : 'الطلب مبعوت قبل كده');
+      return Promise.resolve(false);
+    }
     return sb().from('qd_profiles').select('*').eq('player_key', k).maybeSingle().then(function (r) {
       if (r.error) { toast('الحسابات مش مفعّلة على السيرفر لسه'); return false; }
       if (!r.data) { toast('مفيش لاعب بالكود ده'); return false; }
       return sb().from('qd_friends').insert({ from_key: myKey(), to_key: k, state: 'pending' }).then(function (r2) {
         if (r2.error) { toast('الطلب مبعوت قبل كده'); return false; }
-        toast('بعتناه طلب صداقة لـ' + r.data.name);
+        searchResults = null;
+        toast('بعتناه طلب صداقة لـ' + (shownName || r.data.name));
         return loadFriends().then(render);
       });
     });
+  }
+
+  // خانة واحدة: تقبل الاسم أو كود QD-XXXX
+  A.addFriend = function (raw) {
+    var q = String(raw || '').trim();
+    if (!q) { toast('اكتب اسم اللاعب أو كوده'); return Promise.resolve(false); }
+    var compact = normDigits(q).replace(/\s+/g, '').toUpperCase();
+    if (/^QD-?[A-Z0-9]{4}$/.test(compact)) return sendByKey(compact);
+    if (q.length < 2) { toast('اكتب حرفين على الأقل من الاسم'); return Promise.resolve(false); }
+    return sb().from('qd_profiles').select('*').ilike('name', '%' + q + '%').limit(8).then(function (r) {
+      if (r.error) { toast('الحسابات مش مفعّلة على السيرفر لسه'); return false; }
+      var rows = (r.data || []).filter(function (p) { return p.player_key !== myKey(); });
+      if (!rows.length) { searchResults = null; render(); toast('مفيش لاعب بالاسم ده. جرّب تكتب كوده QD-XXXX'); return false; }
+      if (rows.length === 1) return sendByKey(rows[0].player_key, rows[0].name);
+      searchResults = rows;
+      render();
+      return true;
+    }).catch(function () { toast('حصلت مشكلة في البحث، جرّب تاني'); return false; });
   };
 
   A.accept = function (key) {
@@ -146,6 +178,7 @@
         var inp = document.getElementById('accAdd');
         A.addFriend(inp ? inp.value : '').then(function () { if (inp) inp.value = ''; });
       }
+      else if (act === 'ask') sendByKey(v);
       else if (act === 'accept') A.accept(v);
       else if (act === 'decline') A.decline(v);
       else if (act === 'invite') A.invite(v);
@@ -195,9 +228,15 @@
             return '<button data-acc="status" data-v="' + x[0] + '" aria-pressed="' + (myStatus() === x[0]) + '">' + x[1] + '</button>';
           }).join('') +
         '</div><p class="tiny muted" style="margin:6px 2px 0">حالتك دلوقتي: ' + statusLabel(effectiveStatus()) + '</p></div>' +
-        '<label class="field"><span class="lbl">ضيف صاحب بكوده</span>' +
-          '<input id="accAdd" type="text" placeholder="QD-7X4K" maxlength="7" autocomplete="off" spellcheck="false"></label>' +
-        '<div class="btn-row"><button class="btn" data-acc="add">ابعت طلب صداقة</button></div>' +
+        '<label class="field"><span class="lbl">ضيف صاحب بالاسم أو بالكود</span>' +
+          '<input id="accAdd" type="text" placeholder="اسم اللاعب أو QD-7X4K" autocomplete="off" spellcheck="false"></label>' +
+        '<div class="btn-row"><button class="btn" data-acc="add">دوّر وابعت طلب</button></div>' +
+        (searchResults ? '<h3 style="font-size:15px;margin-top:14px">نتايج البحث</h3>' +
+          searchResults.map(function (p) {
+            return '<div class="accrow"><span><b>' + Q.esc(p.name) + '</b>' +
+              '<span class="tiny muted"> · ' + Q.esc(p.player_key) + ' · آخر ظهور ' + Q.esc(ago(p.last_seen)) + '</span></span>' +
+              '<button class="btn sm" data-acc="ask" data-v="' + Q.esc(p.player_key) + '">ابعت طلب</button></div>';
+          }).join('') : '') +
         (inc ? '<h3 style="font-size:15px;margin-top:14px">طلبات جات لك</h3>' + inc : '') +
         (accepted.length ? '<h3 style="font-size:15px;margin-top:14px">أصحابك</h3>' + list : '<p class="small muted" style="margin-top:12px">لسه مفيش أصحاب.</p>') +
         (out ? '<h3 style="font-size:15px;margin-top:14px">طلبات بعتها</h3>' + out : '');
