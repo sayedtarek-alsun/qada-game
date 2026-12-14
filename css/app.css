@@ -702,3 +702,45 @@ body:not(.hasvoice) .chatbtn{bottom:calc(16px + env(safe-area-inset-bottom))}
   .dop{flex:1 1 44%;min-width:0;padding:6px 8px}
   .dzbtn{width:32px;height:32px;font-size:17px;border-radius:10px}
 }
+
+/* ===== شاشة واحدة من غير سكرول (موبايل) ===== */
+html,body{height:100%}
+body{overflow:hidden}
+.poster{height:100dvh;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.bar{flex:0 0 auto}
+.app{flex:1 1 auto;min-height:0;overflow:hidden;display:flex;flex-direction:column}
+.foot{display:none}
+.leavebtn{white-space:nowrap}
+.bar-side{gap:5px}
+.bar-side .leavebtn{margin-inline-start:0;padding:5px 10px;font-size:12.5px;min-height:30px}
+
+/* الأوضاع: كل واحد في سطر، الكلمة في النص */
+.modes{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.modes>button{
+  width:100%;min-height:46px;border-radius:14px;cursor:pointer;text-align:center;
+  font-family:var(--display);font-weight:800;font-size:16px;color:var(--ink60);
+  background:rgba(255,255,255,.05);border:1px solid var(--line);
+}
+.modes>button[aria-pressed="true"]{
+  color:var(--ink);border-color:rgba(124,92,252,.7);
+  background:linear-gradient(180deg,rgba(108,75,244,.45),rgba(108,75,244,.22));
+  box-shadow:0 6px 18px rgba(108,75,244,.28);
+}
+
+/* الدومينو: الطاولة تاخد المساحة الباقية وقطعك دايمًا ظاهرة */
+.qhead,.dwho,.dhand,.btn-row,.dtips,.dzoom{flex:0 0 auto}
+.dtable{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.dboardwrap{flex:1 1 auto;min-height:0;display:flex;justify-content:center;align-items:flex-start}
+.dsvg{max-height:100%;width:auto;height:auto}
+
+/* شاشات قصيرة: كل حاجة أصغر شوية عشان تدخل من غير سكرول */
+@media (max-height:700px){
+  .bar{padding:8px 0 6px}
+  .brand-word{font-size:18px}
+  .app{padding-top:8px}
+  h2{font-size:19px!important}
+  .code{font-size:30px!important}
+  .ticket-inner{padding:8px 10px}
+  .modes>button{min-height:40px;font-size:15px}
+  .setting .lbl{font-size:12px}
+}
