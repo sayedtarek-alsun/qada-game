@@ -457,3 +457,4 @@ body.hasvoice .poster{padding-bottom:124px}
 
 /* قعدة محفوظة في البيت */
 .board.resume{border-color:rgba(245,194,75,.35);background:linear-gradient(180deg,rgba(245,194,75,.10),rgba(23,20,50,.6))}
+.leavebtn.newcode{background:linear-gradient(180deg,rgba(108,75,244,.45),rgba(108,75,244,.25));border-color:rgba(124,92,252,.55);color:var(--lav)}
