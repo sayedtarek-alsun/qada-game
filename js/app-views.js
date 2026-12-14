@@ -62,7 +62,7 @@
       '<div class="timer-wrap"><div class="timer-bar" id="tbar"></div></div>' +
       cardBanner(q) +
       '<p class="qtext">' + Q.esc(q.prompt) + '</p>' +
-      '<div class="opts">' + opts + '</div>' +
+      '<div class="opts" data-round="' + r.round_index + '">' + opts + '</div>' +
       '<div class="confident"><span>متأكد من إجابتك؟ الواثق بياخد زيادة… أو بيخصم.</span>' +
         '<button data-act="conf" aria-pressed="' + !!(mine && mine.confident) + '">' + (mine && mine.confident ? 'واثق' : 'أنا واثق') + '</button></div>' +
       (S.me.isHost
@@ -287,7 +287,9 @@
     if (act === 'pick') {
       var mine = Q.myAnswer();
       if (S.room.status !== 'q') return;
-      Q.answer(+v, mine ? mine.confident : false);
+      var box = el.closest ? el.closest('.opts') : null;
+      var rendered = box ? +box.getAttribute('data-round') : S.room.round_index;
+      Q.answer(+v, mine ? mine.confident : false, rendered);
     } else if (act === 'conf') {
       var a = Q.myAnswer();
       if (!a || a.choice == null) { Q.toast('اختار إجابة الأول'); return; }
