@@ -81,8 +81,11 @@
     iceServers: [
       { urls: 'stun:stun.l.google.com:19302' },
       { urls: 'stun:stun1.l.google.com:19302' }
-    ]
+    ],
+    iceCandidatePoolSize: 2,
+    bundlePolicy: 'max-bundle'
   };
+  var candCount = {};
 
   function ensurePeer(id) {
     if (pc[id]) return pc[id];
@@ -91,9 +94,14 @@
     pc[id] = p; born[id] = Date.now();
     if (localStream) attachLocal(p);
     p.onicecandidate = function (ev) {
-      if (ev.candidate) { log('ice-out ' + id + ' ' + (ev.candidate.candidate || '').slice(0, 24)); sig('ice', id, ev.candidate.toJSON ? ev.candidate.toJSON() : ev.candidate); }
+      if (!ev.candidate) { log('gather-end ' + id + ' cands=' + (candCount[id] || 0)); return; }
+      candCount[id] = (candCount[id] || 0) + 1;
+      var c = ev.candidate;
+      log('ice-out ' + id + ' #' + candCount[id] + ' ' + (c.type || '?') + '/' + (c.protocol || '?') + ' ' + (c.address || ''));
+      sig('ice', id, c.toJSON ? c.toJSON() : c);
     };
     p.onicegatheringstatechange = function () { log('gather ' + p.iceGatheringState + ' ' + id); };
+    p.oniceconnectionstatechange = function () { log('iceState ' + p.iceConnectionState + ' ' + id); };
     p.ontrack = function (ev) {
       var st = (ev.streams && ev.streams[0]) || new MediaStream([ev.track]);
       hookRemote(id, st);
@@ -185,7 +193,7 @@
     } else if (m.kind === 'ice') {
       var p3 = pc[from];
       if (p3 && m.data) {
-        log('ice-in ' + String((m.data && m.data.candidate) || '').slice(0, 24));
+        log('ice-in ' + String((m.data && m.data.candidate) || '').slice(0, 40));
         try { p3.addIceCandidate(m.data).catch(function (e) { log('ice-fail ' + e); }); } catch (e) { log('ice-throw ' + e); }
       } else { log('ice-no-pc'); }
     } else if (m.kind === 'state') {
