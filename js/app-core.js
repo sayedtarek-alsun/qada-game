@@ -104,6 +104,19 @@
     }).catch(fail);
   };
 
+  // تحديث مشروط: بيتنفذ مرة واحدة بس لو الحالة لسه زي ما هي (منع تكرار التقدم بين الأجهزة)
+  Q.updateRoomIf = function (patch, cond) {
+    if (!S.room) return Promise.resolve(false);
+    var q = sb.from('qd_rooms').update(patch).eq('code', S.room.code);
+    Object.keys(cond || {}).forEach(function (k) { q = q.eq(k, cond[k]); });
+    return q.select('code').then(function (r) {
+      if (r.error) throw r.error;
+      var ok = !!(r.data && r.data.length);
+      if (ok) { Object.keys(patch).forEach(function (k) { S.room[k] = patch[k]; }); render(); }
+      return ok;
+    }).catch(function () { return false; });
+  };
+
   Q.createRoom = function (name, opts) {
     var code = Q.rndCode();
     var pid = Q.uid();
@@ -210,20 +223,36 @@
 
   /* ---------- دور المشرف في تقدّم المراحل ---------- */
   var busy = false;
-  Q.hostTick = function () {
+  // أي جهاز بيقدر يقدّم المرحلة لو الوقت خلص (مش المشرف بس)، عشان اللعبة ما تقفش
+  // لو المشرف قفل الشاشة أو الموبايل دخل في الخلفية. التحديث مشروط فبيحصل مرة واحدة.
+  Q.phaseTick = function () {
     var r = S.room;
-    if (!r || !S.me.isHost || busy) return;
+    if (!r || busy) return;
     var t = Q.now();
-    if (r.status === 'q' && t >= (r.timer_ends_at || 0) + 250) { busy = true; Q.scoreRound().then(function () { busy = false; }); }
-    else if (r.status === 'reveal' && t >= (r.phase_started_at || 0) + Q.REVEAL_MS) { busy = true; Q.nextPhase().then(function () { busy = false; }); }
-    else if (r.status === 'defense' && t >= (r.phase_started_at || 0) + Q.DEFENSE_MS) { busy = true; Q.updateRoom({ status: 'defense_vote', phase_started_at: t, timer_ends_at: t + Q.VOTE_MS }).then(function () { busy = false; }); }
-    else if (r.status === 'defense_vote' && t >= (r.timer_ends_at || 0)) { busy = true; Q.scoreDefense().then(function () { busy = false; }); }
-    else if (r.status === 'defense_result' && t >= (r.phase_started_at || 0) + Q.DEFRESULT_MS) { busy = true; Q.updateRoom({ status: 'end', phase_started_at: t, timer_ends_at: null }).then(function () { busy = false; }); }
+    var grace = S.me.isHost ? 300 : 2000;
+    var round = r.round_index;
+    if (r.status === 'q' && t >= (r.timer_ends_at || 0) + grace) {
+      busy = true;
+      Q.scoreRound(round).then(function () { busy = false; });
+    } else if (r.status === 'reveal' && t >= (r.phase_started_at || 0) + Q.REVEAL_MS + grace) {
+      busy = true;
+      Q.nextPhase(round).then(function () { busy = false; });
+    } else if (r.status === 'defense' && t >= (r.phase_started_at || 0) + Q.DEFENSE_MS + grace) {
+      busy = true;
+      Q.updateRoomIf({ status: 'defense_vote', phase_started_at: t, timer_ends_at: t + Q.VOTE_MS }, { status: 'defense', round_index: round }).then(function () { busy = false; });
+    } else if (r.status === 'defense_vote' && t >= (r.timer_ends_at || 0) + grace) {
+      busy = true;
+      Q.scoreDefense().then(function () { busy = false; });
+    } else if (r.status === 'defense_result' && t >= (r.phase_started_at || 0) + Q.DEFRESULT_MS + grace) {
+      busy = true;
+      Q.updateRoomIf({ status: 'end', phase_started_at: t, timer_ends_at: null }, { status: 'defense_result' }).then(function () { busy = false; });
+    }
   };
-  setInterval(function () { Q.hostTick(); }, 600);
+  setInterval(function () { Q.phaseTick(); }, 600);
+  Q.hostTick = Q.phaseTick;
 
-  Q.scoreRound = function () {
-    var r = S.room, qi = r.round_index;
+  Q.scoreRound = function (roundIdx) {
+    var r = S.room, qi = (roundIdx == null ? r.round_index : roundIdx);
     return sb.from('qd_answers').select('*').eq('room_code', r.code).eq('round_index', qi).then(function (res) {
       if (res.error) throw res.error;
       var rows = res.data || [];
@@ -254,22 +283,23 @@
         return sb.from('qd_players').update({ score: score, correct_count: right, confident_count: conf }).eq('room_code', r.code).eq('player_id', p.player_id);
       }));
     }).then(function () {
-      return Q.updateRoom({ status: 'reveal', phase_started_at: Q.now(), timer_ends_at: null });
+      return Q.updateRoomIf({ status: 'reveal', phase_started_at: Q.now(), timer_ends_at: null }, { status: 'q', round_index: qi });
     }).then(function () { return Q.syncAll(); }).catch(fail);
   };
 
-  Q.nextPhase = function () {
+  Q.nextPhase = function (roundIdx) {
     var r = S.room, t = Q.now();
-    var next = r.round_index + 1;
+    var cur = (roundIdx == null ? r.round_index : roundIdx);
+    var next = cur + 1;
     if (next < r.rounds) {
-      return Q.updateRoom({ status: 'q', round_index: next, phase_started_at: t, timer_ends_at: t + r.timer_seconds * 1000 })
+      return Q.updateRoomIf({ status: 'q', round_index: next, phase_started_at: t, timer_ends_at: t + r.timer_seconds * 1000 }, { status: 'reveal', round_index: cur })
         .then(function () { return Q.syncAll(); });
     }
     if (r.defense && S.players.length >= 2) {
-      return Q.updateRoom({ status: 'defense', round_index: next, phase_started_at: t, timer_ends_at: null })
+      return Q.updateRoomIf({ status: 'defense', round_index: next, phase_started_at: t, timer_ends_at: null }, { status: 'reveal', round_index: cur })
         .then(function () { return Q.syncAll(); });
     }
-    return Q.updateRoom({ status: 'end', round_index: next, phase_started_at: t, timer_ends_at: null })
+    return Q.updateRoomIf({ status: 'end', round_index: next, phase_started_at: t, timer_ends_at: null }, { status: 'reveal', round_index: cur })
       .then(function () { return Q.syncAll(); });
   };
 
@@ -286,7 +316,7 @@
         return sb.from('qd_players').update({ score: (p.score || 0) + bonus }).eq('room_code', r.code).eq('player_id', p.player_id);
       }));
     }).then(function () {
-      return Q.updateRoom({ status: 'defense_result', phase_started_at: t, timer_ends_at: null });
+      return Q.updateRoomIf({ status: 'defense_result', phase_started_at: t, timer_ends_at: null }, { status: 'defense_vote' });
     }).then(function () { return Q.syncAll(); }).catch(fail);
   };
 
