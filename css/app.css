@@ -519,3 +519,24 @@ body:not(.hasvoice) .chatbtn{bottom:calc(16px + env(safe-area-inset-bottom))}
 }
 .chatmsg.dm{border-style:dashed;border-color:rgba(245,194,75,.45)}
 .chatdm{font-size:11px;font-weight:700;color:var(--gold2);opacity:.9}
+
+/* ===== صراحة وجرأة ===== */
+.todkinds{display:flex;flex-direction:column;gap:10px;margin:6px 0 14px}
+.todk{
+  display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:start;
+  padding:16px 18px;min-height:auto;font-size:19px;
+}
+.todk span{font-size:13.5px;font-weight:600;opacity:.85;color:var(--ink60)}
+.todk.dare{background:linear-gradient(180deg,rgba(245,194,75,.28),rgba(245,194,75,.12));border-color:rgba(245,194,75,.5);color:var(--gold2)}
+.todwho{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
+.todwho .btn{flex:1 1 44%}
+.todcard{
+  font-family:var(--display);font-weight:800;font-size:22px;line-height:1.5;text-align:center;
+  padding:22px 18px;border-radius:20px;margin:6px 0 10px;
+  background:linear-gradient(180deg,rgba(108,75,244,.22),rgba(23,20,50,.75));
+  border:1px solid rgba(124,92,252,.45);box-shadow:var(--glow-soft);
+}
+.todcard.dare{
+  background:linear-gradient(180deg,rgba(245,194,75,.18),rgba(23,20,50,.75));
+  border-color:rgba(245,194,75,.5);color:var(--gold2);
+}
