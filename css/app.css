@@ -6,8 +6,8 @@
   --line:rgba(255,255,255,.09);
   --line2:rgba(255,255,255,.16);
   --ink:#EDE9FF;
-  --ink60:rgba(237,233,255,.62);
-  --ink35:rgba(237,233,255,.35);
+  --ink60:rgba(240,237,255,.90);
+  --ink35:rgba(240,237,255,.74);
   --purple:#6C4BF4;
   --purple2:#7C5CFC;
   --lav:#E9E4FF;
@@ -29,8 +29,8 @@ body{
   background:radial-gradient(120% 80% at 50% 0%,#1A1440 0%,var(--bg2) 42%,var(--bg) 100%);
   color:var(--ink);
   font-family:var(--text);
-  font-size:16px;
-  line-height:1.5;
+  font-size:16.5px;
+  line-height:1.65;
   min-height:100dvh;
   overflow-x:hidden;
   -webkit-font-smoothing:antialiased;
@@ -68,13 +68,13 @@ body{
 .brand-word{font-family:var(--display);font-weight:800;font-size:24px;line-height:1;letter-spacing:-.5px;padding-top:4px}
 .bar-side{display:flex;align-items:center;gap:8px;min-height:28px}
 
-.live{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--ink35)}
+.live{display:inline-flex;align-items:center;gap:6px;font-size:13.5px;font-weight:600;color:var(--ink60)}
 .live i{width:8px;height:8px;border-radius:50%;background:var(--ink35);display:block}
 .live.on i{background:var(--good);box-shadow:0 0 10px var(--good)}
 .live.on{color:var(--good)}
 
 .app{flex:1;padding-top:16px}
-.foot{margin-top:auto;padding-top:22px;font-size:12px;color:var(--ink35);text-align:center;line-height:1.7}
+.foot{margin-top:auto;padding-top:22px;font-size:13.5px;color:var(--ink60);text-align:center;line-height:1.8;font-weight:600}
 
 /* ============ عموم ============ */
 h1,h2,h3{font-family:var(--display);margin:0;line-height:1.12;letter-spacing:-.5px;color:var(--ink)}
@@ -82,8 +82,8 @@ p{margin:0}
 .hidden{display:none !important}
 .center{text-align:center}
 .muted{color:var(--ink60)}
-.small{font-size:13px}
-.tiny{font-size:11.5px;letter-spacing:.2px}
+.small{font-size:16px;line-height:1.85;font-weight:600}
+.tiny{font-size:14px;line-height:1.7;letter-spacing:0;font-weight:600}
 .row{display:flex;align-items:center;gap:8px}
 .spread{display:flex;align-items:center;justify-content:space-between;gap:10px}
 
@@ -92,7 +92,7 @@ p{margin:0}
   display:inline-block;padding:5px 12px 6px;border-radius:999px;
   background:linear-gradient(180deg,rgba(124,92,252,.95),rgba(108,75,244,.95));
   border:1px solid rgba(255,255,255,.18);
-  color:var(--lav);font-family:var(--display);font-weight:700;font-size:12.5px;
+  color:var(--lav);font-family:var(--display);font-weight:700;font-size:14.5px;
   box-shadow:0 6px 16px rgba(108,75,244,.35);
 }
 .sticker.teal{background:linear-gradient(180deg,rgba(59,214,168,.9),rgba(30,160,125,.9));color:#04231A}
@@ -108,7 +108,7 @@ p{margin:0}
 }
 .ticket::before,.ticket::after{display:none}
 .ticket-inner{border:0;padding-inline:0}
-.ticket-label{font-size:11.5px;font-weight:600;color:var(--ink35);letter-spacing:.3px}
+.ticket-label{font-size:14px;font-weight:600;color:var(--ink60);letter-spacing:.2px}
 .code{
   font-family:var(--display);font-weight:800;font-size:46px;line-height:1.05;letter-spacing:6px;
   direction:ltr;text-align:center;padding:8px 0 4px;
@@ -168,7 +168,7 @@ p{margin:0}
 
 /* حقول */
 .field{display:block;margin-bottom:14px}
-.field .lbl{display:block;font-size:12.5px;font-weight:600;color:var(--ink35);margin-bottom:6px}
+.field .lbl{display:block;font-size:15px;font-weight:600;color:var(--ink60);margin-bottom:7px}
 input[type=text],textarea{
   width:100%;font-family:var(--text);font-size:17px;font-weight:600;color:var(--ink);
   background:rgba(255,255,255,.05);border:1px solid var(--line2);border-radius:16px;
@@ -199,7 +199,7 @@ input.code-input{
 
 /* الإعدادات */
 .setting{border-top:1px solid var(--line);padding:14px 0}
-.setting .lbl{font-size:12.5px;font-weight:600;color:var(--ink35);margin-bottom:8px;display:block}
+.setting .lbl{font-size:15px;font-weight:600;color:var(--ink60);margin-bottom:9px;display:block}
 .seg{display:flex;gap:8px;flex-wrap:wrap}
 .seg button{
   flex:1 1 0;min-width:58px;min-height:44px;padding:8px 6px;cursor:pointer;
@@ -282,7 +282,7 @@ input.code-input{
   display:flex;align-items:center;justify-content:space-between;gap:10px;
   margin-top:14px;padding:10px 12px;border:1px solid var(--line);border-radius:16px;
   background:rgba(255,255,255,.03);
-  font-size:13.5px;font-weight:600;color:var(--ink60);
+  font-size:15.5px;font-weight:600;color:var(--ink60);line-height:1.6;
 }
 .confident button{
   min-height:40px;padding:7px 16px;font-family:var(--display);font-weight:700;font-size:14px;
@@ -300,10 +300,10 @@ input.code-input{
 /* ============ الترتيب ============ */
 .board{margin-top:20px;border-top:1px solid var(--line);padding-top:14px}
 .board h3{font-size:15px;letter-spacing:0;margin-bottom:8px;display:flex;align-items:center;gap:6px;color:var(--ink)}
-.board h3 span{font-size:11.5px;font-weight:600;color:var(--ink35);font-family:var(--text)}
+.board h3 span{font-size:13.5px;font-weight:600;color:var(--ink60);font-family:var(--text)}
 .rrow{
   display:grid;grid-template-columns:26px 1fr auto;align-items:center;gap:9px;
-  padding:9px 8px;border-radius:12px;font-size:15px;color:var(--ink);
+  padding:10px 8px;border-radius:12px;font-size:16px;color:var(--ink);
 }
 .rrow:nth-child(odd){background:rgba(255,255,255,.03)}
 .rrow .n{font-family:var(--display);font-weight:800;font-size:15px;color:var(--ink35);text-align:center}
@@ -339,7 +339,7 @@ input.code-input{
   padding:13px 14px;margin-bottom:10px;
   box-shadow:0 1px 0 rgba(255,255,255,.14) inset,0 8px 20px rgba(0,0,0,.25);
 }
-.def-card .who{font-weight:600;font-size:13px;color:var(--ink35);margin-bottom:4px}
+.def-card .who{font-weight:600;font-size:14.5px;color:var(--ink60);margin-bottom:5px}
 .def-card .txt{font-size:15.5px;line-height:1.5;color:var(--ink)}
 .def-card button{width:100%;margin-top:9px}
 .def-card.voted{background:rgba(124,92,252,.18);border-color:rgba(124,92,252,.55)}
@@ -353,11 +353,11 @@ input.code-input{
   -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
   border:1px solid var(--line2);border-radius:16px;
   box-shadow:0 14px 40px rgba(0,0,0,.5),0 1px 0 rgba(255,255,255,.18) inset;
-  padding:13px 16px;font-size:14.5px;font-weight:600;font-family:var(--text);text-align:center;
+  padding:13px 16px;font-size:15.5px;font-weight:600;font-family:var(--text);text-align:center;
 }
 
 /* شاشة الانتظار */
-.wait{display:flex;align-items:center;gap:10px;justify-content:center;padding:26px 0;color:var(--ink35);font-size:14px}
+.wait{display:flex;align-items:center;gap:10px;justify-content:center;padding:26px 0;color:var(--ink60);font-size:16px;font-weight:600}
 .dots i{display:inline-block;width:7px;height:7px;background:var(--purple2);border-radius:50%;margin:0 2px;animation:b 1s infinite}
 .dots i:nth-child(2){animation-delay:.15s}
 .dots i:nth-child(3){animation-delay:.3s}
@@ -366,8 +366,14 @@ input.code-input{
 /* رسالة خطأ */
 .err{
   background:rgba(255,107,107,.14);border:1px solid rgba(255,107,107,.45);
-  color:#FFD5D5;border-radius:16px;padding:12px 14px;font-size:14px;font-weight:600;margin:12px 0;
+  color:#FFD5D5;border-radius:16px;padding:13px 15px;font-size:15.5px;font-weight:600;line-height:1.6;margin:12px 0;
 }
 
 /* فاصل */
 .squiggle{height:1px;margin:18px 0;background:linear-gradient(90deg,transparent,var(--line2),transparent)}
+
+/* وضوح النص: العناوين زي ما هي، والنصوص الصغيرة اتفتحت وبقت أوضح */
+.app p, .def-card .txt{color:var(--ink)}
+.muted{color:var(--ink60)}
+input[type=text]::placeholder,textarea::placeholder{color:rgba(240,237,255,.62)}
+.opt{font-weight:600}
