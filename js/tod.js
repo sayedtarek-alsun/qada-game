@@ -113,6 +113,7 @@
   var LEVELS = ['خفيف', 'متوسط', 'جريء'];
 
   /* ================= مساعدات ================= */
+  function boardOrEmpty(n) { return Q.board ? Q.board(n) : ''; }
   function r() { return Q.S.room; }
   function order() { return Q.defenseOrder(); }
   function turns() { return (r() && r().questions) || []; }
@@ -326,7 +327,7 @@
           '<button class="btn todk dare" data-act="tod-kind" data-v="جرأة">جرأة<span>تحدي عليك تايمر، واللي يعمله بياخد نقط</span></button>' +
           '<button class="btn ghost sm" data-act="tod-kind" data-v="auto">اللعبة تختار لي</button>' +
         '</div>' : '') +
-        board(6);
+        boardOrEmpty(6);
     }
 
     if (st === 'tod_target') {
@@ -337,7 +338,7 @@
         (isCur ? '<div class="todwho">' + others.map(function (p) {
           return '<button class="btn ghost" data-act="tod-target" data-v="' + Q.esc(p.player_id) + '">' + Q.esc(p.name) + '</button>';
         }).join('') + '</div>' : '') +
-        board(6);
+        boardOrEmpty(6);
     }
 
     if (st === 'tod_play') {
@@ -355,7 +356,7 @@
           ? '<div class="btn-row"><button class="btn" data-act="tod-done">عملها</button>' +
             '<button class="btn ghost" data-act="tod-dodge">هرب</button></div>'
           : '<p class="small muted center">مستنيين ' + Q.esc(target.name) + '…</p>') +
-        turnStrip() + board(6);
+        turnStrip() + boardOrEmpty(6);
     }
 
     if (st === 'tod_result') {
@@ -366,7 +367,7 @@
         '<div class="todcard' + (rec3.kind === 'جرأة' ? ' dare' : '') + '">' + Q.esc(rec3.text || '') + '</div>' +
         (rec3.auto ? '<p class="tiny muted center">الوقت خلص من غير ما حد يأكد، فاتحسبت هروب.</p>' : '') +
         (Q.S.me.isHost ? '<div class="btn-row"><button class="btn ghost sm" data-act="tod-next">الدور اللي بعده</button></div>' : '') +
-        board(6);
+        boardOrEmpty(6);
     }
 
     if (st === 'tod_end') {
@@ -388,7 +389,7 @@
             Q.ar(s.t) + ' صراحة · ' + Q.ar(s.d) + ' جرأة</span><b>' + (s.pts > 0 ? '+' : '') + Q.ar(s.pts) + '</b></div>';
         }).join('') + '</div>' +
         '<p class="small muted center">' + (top ? Q.esc(top.name) + ' كان أشجع واحد في القعدة.' : '') + '</p>' +
-        board(6);
+        boardOrEmpty(6);
     }
     return '<div class="wait">لحظة…</div>';
   };
