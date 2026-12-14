@@ -223,7 +223,7 @@
   };
 
   /* ============ العرض ============ */
-  var TW = 66, TH = 34, GAPX = 6, GAPY = 32, PER_ROW = 5, THICK = 6;
+  var TW = 66, TH = 34, GAPX = 2, GAPY = 22, PER_ROW = 5, THICK = 6;
   function jitter(i) { return Math.abs((Math.sin(i * 12.9898) * 43758.5453) % 1); }   // عشوائي ثابت لكل قطعة
 
   function pipSVG(cx, cy, halfW, halfH, n, idp) {
@@ -250,6 +250,7 @@
   function tile3D(cx, cy, a, b, rot, opts) {
     opts = opts || {};
     var w = opts.vertical ? TH : TW, h = opts.vertical ? TW : TH;
+    if (opts.hOverride) h = opts.hOverride;
     var x = -w / 2, y = -h / 2;
     var g = '<g transform="translate(' + cx.toFixed(1) + ',' + cy.toFixed(1) + ') rotate(' + rot.toFixed(1) + ')">';
     // ظل
@@ -301,7 +302,7 @@
     });
     var minX = 0, maxX = 0, minY = 0, maxY = 0;
     cells.forEach(function (c) {
-      var w2 = c.drawVertical ? TH : TW, h2 = c.drawVertical ? TW : TH;
+      var w2 = c.drawVertical ? TH : TW, h2 = c.drawVertical ? (c.dbl ? TW * 0.9 : TW) : TH;
       minX = Math.min(minX, c.x - w2 / 2); maxX = Math.max(maxX, c.x + w2 / 2);
       minY = Math.min(minY, c.y - h2 / 2);
       maxY = Math.max(maxY, c.y + h2 / 2 + THICK + 6);
@@ -316,14 +317,14 @@
     var out = '';
     state.board.forEach(function (t, i) {
       var c = L.cells[i];
-      var r = (jitter(i) * 2 - 1) * 4.5;                  // ميل عشوائي ±4.5 درجة
-      var dx = (jitter(i + 7) * 2 - 1) * 1.5;
-      var dy = (jitter(i + 13) * 2 - 1) * 1.5;
+      var r = (jitter(i) * 2 - 1) * 2.5;                  // ميل عشوائي ±2.5 درجة
+      var dx = (jitter(i + 7) * 2 - 1) * 0.8;
+      var dy = (jitter(i + 13) * 2 - 1) * 0.8;
       // في الصف الراجع القطعة بتتقلب أفقياً عشان طرفها اللي في اتجاه المسار يبقى صح
       var a = t.a, b = t.b;
       if (c.rev && !c.vertical) { a = t.b; b = t.a; }
       out += tile3D(c.x - L.minX + pad + dx, c.y - L.minY + pad + dy, a, b, r, {
-        vertical: c.drawVertical, hot: i === state.board.length - 1
+        vertical: c.drawVertical, hOverride: c.dbl ? TW * 0.9 : 0, hot: i === state.board.length - 1
       });
     });
     return '<svg class="dsvg" viewBox="0 0 ' + W.toFixed(0) + ' ' + H.toFixed(0) + '" width="' + W.toFixed(0) + '" height="' + H.toFixed(0) + '" preserveAspectRatio="xMidYMin meet">' +
