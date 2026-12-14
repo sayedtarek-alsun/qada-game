@@ -223,8 +223,8 @@
   };
 
   /* ============ العرض ============ */
-  var TW = 76, TH = 40, GAPX = 5, GAPY = 6, PER_ROW = 4, THICK = 6;
-  function jitter(i) { return ((Math.sin(i * 12.9898) * 43758.5453) % 1); }   // عشوائي ثابت لكل قطعة
+  var TW = 76, TH = 40, GAPX = 6, GAPY = 12, PER_ROW = 4, THICK = 6;
+  function jitter(i) { return Math.abs((Math.sin(i * 12.9898) * 43758.5453) % 1); }   // عشوائي ثابت لكل قطعة
 
   function pipSVG(cx, cy, halfW, halfH, n, idp) {
     var pos = {
@@ -241,7 +241,8 @@
       var x = (cx - halfW + 2 * halfW * q[0]).toFixed(1);
       var y = (cy - halfH + 2 * halfH * q[1]).toFixed(1);
       return '<circle cx="' + x + '" cy="' + y + '" r="' + r.toFixed(1) + '" fill="url(#pipG)"/>' +
-             '<circle cx="' + x + '" cy="' + (y - r * 0.22) + '" r="' + (r * 0.55).toFixed(1) + '" fill="rgba(255,255,255,.16)"/>';
+             '<circle cx="' + x + '" cy="' + (y + r * 0.34) + '" r="' + (r * 0.62).toFixed(1) + '" fill="rgba(255,255,255,.13)"/>' +
+             '<circle cx="' + x + '" cy="' + (y - r * 0.12) + '" r="' + (r * 0.9).toFixed(1) + '" fill="none" stroke="rgba(0,0,0,.35)" stroke-width=".7"/>';
     }).join('');
   }
 
