@@ -127,6 +127,20 @@
     open = false;
     if (panel) panel.classList.remove('on');
   }
+  // فتح الدردشة على رسالة خاصة لصاحب موجود في القعدة
+  C.dm = function (key, name) {
+    build(); fillTargets();
+    var has = false, opts = toSel.options;
+    for (var i = 0; i < opts.length; i++) { if (opts[i].value === key) has = true; }
+    if (!has) { if (Q.toast) Q.toast('صاحبك مش في القعدة دي. ابعته «دعوة» الأول'); return false; }
+    target = key || '';
+    toSel.value = target;
+    inputEl.placeholder = 'رسالة خاصة لـ' + (name || toSel.options[toSel.selectedIndex].text) + '…';
+    if (!open) openPanel(); else { open = true; badge(); }
+    try { inputEl.focus(); } catch (e) {}
+    return true;
+  };
+
   C.close = close;
 
   function send(text) {
