@@ -34,6 +34,20 @@
     return s;
   };
   // تنضيف الكود: حروف كبيرة، من غير مسافات ولا سطور، والأرقام العربية بتتحول لاتيني
+  Q.beep = function (hi) {
+    try {
+      var ac = Q._ac || (Q._ac = new (window.AudioContext || window.webkitAudioContext)());
+      if (ac.state === 'suspended') ac.resume();
+      var o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'sine'; o.frequency.value = hi ? 880 : 560;
+      g.gain.setValueAtTime(0.0001, ac.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.12, ac.currentTime + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + 0.28);
+      o.connect(g); g.connect(ac.destination);
+      o.start(); o.stop(ac.currentTime + 0.3);
+    } catch (e) {}
+  };
+
   Q.normCode = function (v) {
     return String(v == null ? '' : v)
       .replace(/[\u0660-\u0669]/g, function (d) { return String(d.charCodeAt(0) - 0x0660); })
@@ -683,6 +697,7 @@
     else if (S.room.status === 'defense_vote') html = Q.viewDefenseVote();
     else if (S.room.status === 'defense_result') html = Q.viewDefenseResult();
     else if (String(S.room.status).indexOf('tod_') === 0 && Q.TOD) html = Q.TOD.view();
+    else if (S.room.status === 'domino' && Q.DM) html = Q.DM.view();
     else html = Q.viewEnd();
 
     if (app.innerHTML !== html) app.innerHTML = html;
@@ -781,11 +796,16 @@
       (isHost ? '' +
         (function () {
           var todOn = String(r.focus || '').indexOf('tod:') === 0;
+          var domOn = String(r.focus || '') === 'domino';
           var lvl = todOn ? String(r.focus).slice(4) : 'خفيف';
           return '<div class="setting"><span class="lbl">الوضع</span><div class="seg">' +
-              '<button data-act="mode" data-v="quiz" aria-pressed="' + !todOn + '">أسئلة</button>' +
+              '<button data-act="mode" data-v="quiz" aria-pressed="' + (!todOn && !domOn) + '">أسئلة</button>' +
               '<button data-act="mode" data-v="tod" aria-pressed="' + todOn + '">صراحة وجرأة</button>' +
+              '<button data-act="mode" data-v="domino" aria-pressed="' + domOn + '">دومينو</button>' +
             '</div></div>' +
+            (domOn
+              ? '<div class="setting"><p class="tiny muted" style="margin:6px 2px 0">دومينو: ٧ قطع لكل واحد، اللي عنده أعلى دبل يبدأ، واللي يخلص قطعه الأول يكسب.</p></div>'
+              : '') +
             (todOn
               ? '<div class="setting"><span class="lbl">المستوى</span><div class="seg">' +
                   ['خفيف', 'متوسط', 'جريء'].map(function (x) {
@@ -921,9 +941,11 @@
     else if (act === 'focus') { Q.updateRoom({ focus: v }); }
     else if (act === 'mode') { Q.updateRoom({ focus: v === 'quiz' ? 'all' : (v === 'tod' ? 'tod:خفيف' : v) }); }
     else if (act === 'start') {
-      if (String(S.room.focus || '').indexOf('tod:') === 0 && Q.TOD) Q.TOD.start();
+      if (String(S.room.focus || '') === 'domino' && Q.DM) Q.DM.start();
+      else if (String(S.room.focus || '').indexOf('tod:') === 0 && Q.TOD) Q.TOD.start();
       else Q.startMatch();
     }
+    else if (Q.DM && Q.DM.handle(act, t)) { return; }
     else if (Q.TOD && Q.TOD.handle(act, t)) { return; }
     else if (Q.handleAction) { Q.handleAction(act, t); }
   });
