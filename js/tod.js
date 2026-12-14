@@ -258,6 +258,20 @@
 
   /* المراحل اللي بتمشي لوحدها */
   Q.TOD.tick = function (room, t, grace) {
+    // لو اللي عليه الدور اتطرد أو خرج، الدور يعدي
+    if (room.status === 'tod_pick') {
+      var curT = current();
+      if (!curT || !playerById(curT.player_id)) return Q.TOD.next();
+    }
+    if (room.status === 'tod_play') {
+      var lastRec = turns()[turns().length - 1];
+      if (lastRec && lastRec.target && !playerById(lastRec.target)) {
+        var l2 = turns().slice();
+        l2[l2.length - 1].done = false;
+        return Q.updateRoom({ questions: l2, status: 'tod_result', phase_started_at: Q.now(), timer_ends_at: null })
+          .then(function () { return Q.syncAll(); });
+      }
+    }
     if (room.status === 'tod_play' && room.timer_ends_at && t >= room.timer_ends_at + grace) {
       var list = turns().slice();
       var rec = list[list.length - 1];
