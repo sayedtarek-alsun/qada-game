@@ -613,6 +613,8 @@ body:not(.hasvoice) .chatbtn{bottom:calc(16px + env(safe-area-inset-bottom))}
   padding:8px 14px;border-radius:12px;background:rgba(245,194,75,.12);border:1px solid rgba(245,194,75,.4);
 }
 .accrow{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 4px;border-bottom:1px solid var(--line);font-size:15px}
+.accrow>span{flex:1 1 auto;min-width:0}
+.accrow .btn{flex:0 0 auto;white-space:nowrap;min-width:0}
 .accrow:last-child{border-bottom:0}
 .accst{display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 6px;background:var(--good)}
 .accst.busy{background:var(--gold)}
