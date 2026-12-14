@@ -137,7 +137,7 @@
     var b = Math.floor(turn / n), a = turn % n;
     return { asker: o[a % n], target: o[(a + 1 + b) % n] };
   }
-  Q.TOD.scheduleFor = scheduleFor;
+  /* (بيتسجّل بعد تعريف Q.TOD تحت) */
   function usedTexts() {
     var s = {};
     turns().forEach(function (t) { if (t && t.text) s[t.text] = 1; });
@@ -153,6 +153,7 @@
 
   /* ================= بدء الوضع ================= */
   Q.TOD = {};
+  Q.TOD.scheduleFor = scheduleFor;
   Q.TOD.level = level;
   Q.TOD.isMode = function () { return String((r() && r().focus) || '').indexOf('tod:') === 0; };
 
