@@ -33,6 +33,17 @@
     for (var i = 0; i < 6; i++) s += A[Math.floor(Math.random() * A.length)];
     return s;
   };
+  // تنضيف الكود: حروف كبيرة، من غير مسافات ولا سطور، والأرقام العربية بتتحول لاتيني
+  Q.normCode = function (v) {
+    return String(v == null ? '' : v)
+      .replace(/[\u0660-\u0669]/g, function (d) { return String(d.charCodeAt(0) - 0x0660); })
+      .replace(/[\u06F0-\u06F9]/g, function (d) { return String(d.charCodeAt(0) - 0x06F0); })
+      .replace(/[\u200B-\u200F\u202A-\u202E\uFEFF]/g, '')
+      .replace(/[^A-Za-z0-9]/g, '')
+      .toUpperCase()
+      .replace(/O/g, '0').replace(/I/g, '1');
+  };
+  Q.MAX_PLAYERS = 8;
   Q.now = function () { return Date.now() + (S.offset || 0); };
   Q.toast = function (msg, ms) {
     var t = document.getElementById('toast');
@@ -48,6 +59,7 @@
     players: [],
     answers: [],
     me: { id: null, name: '', isHost: false, hostSecret: null },
+    resume: null,   // قعدة محفوظة بتتعرض في البيت، مش بتسحب اللاعب لوحده
     offset: 0,
     online: false,
     err: '',
@@ -158,17 +170,27 @@
     S.pending = true; S.err = ''; render();
     return Q.fetchRoom(code).then(function (room) {
       if (!room) throw new Error('no-room');
+      if (room.status === 'end') throw new Error('ended');
+      return Q.fetchPlayers().then(function (list) {
+        var real = (list || []).filter(function (p) { return p.player_id !== S.me.id; });
+        if (real.length >= Q.MAX_PLAYERS) throw new Error('full');
+      }).then(function () {
       var pid = Q.uid();
       S.me.id = pid; S.me.name = name; S.me.isHost = false; S.me.hostSecret = null;
       return sb.from('qd_players').insert({ room_code: code, player_id: pid, name: name, is_host: false, color: Math.floor(Math.random() * 6) })
         .then(function (r) { if (r.error) throw r.error; });
+      });
     }).then(function () {
       S.pending = false; saveSession(); saveName(name); Q.subscribe(); Q.startPolling();
       S.view = 'lobby'; render(); history.replaceState(null, '', '#' + code);
       Q.syncAll();
     }).catch(function (e) {
       S.pending = false;
-      S.err = (e && e.message === 'no-room') ? 'مفيش قعدة بالكود ده. راجع الكود تاني.' : 'مش قادرين ندخل القعدة دلوقتي.';
+      var m = e && e.message;
+      S.err = m === 'no-room' ? 'مفيش قعدة بالكود ده. راجع الكود مع صاحبك، أو جرّب تاني.'
+        : m === 'ended' ? 'القعدة دي خلصت خلاص. اطلب من صاحبك يفتح قعدة جديدة.'
+        : m === 'full' ? 'القعدة دي كاملة (' + Q.ar(Q.MAX_PLAYERS) + ' لاعبين). استنى حد يخرج أو افتح قعدة جديدة.'
+        : 'مش قادرين ندخل القعدة دلوقتي. جرّب تاني.';
       render();
     });
   };
@@ -582,6 +604,11 @@
       '</section>' +
       '<div class="squiggle"></div>' +
       (S.err ? '<div class="err">' + Q.esc(S.err) + '</div>' : '') +
+      (S.resume ? '<div class="board resume"><h3>فيه قعدة محفوظة</h3>' +
+        '<p class="small muted" style="margin:2px 0 10px">آخر قعدة كنت فيها: <b style="color:var(--gold2)">' + Q.esc(S.resume.code) + '</b>. ' +
+        'مش هدخلك فيها لوحدي، اختار.</p>' +
+        '<div class="btn-row"><button class="btn" data-act="resume-room">ارجع للقعدة دي</button>' +
+        '<button class="btn ghost sm" data-act="drop-session">اطلع منها</button></div></div>' : '') +
       '<label class="field"><span class="lbl">اسمك في القعدة</span>' +
         '<input type="text" id="nameInput" maxlength="14" placeholder="اكتب اسمك" autocomplete="nickname" value="' + Q.esc(S.me.name || '') + '"></label>' +
       '<div class="btn-row">' +
@@ -681,8 +708,9 @@
       var h = (location.hash || '').replace('#', '').toUpperCase();
       var hashOk = /^[A-Z0-9]{6}$/.test(h);
       /* لينك دعوة لقعدة تانية غير اللي في الجلسة: اللينك هو اللي يكسب */
-      if (s && s.code && hashOk && String(s.code).toUpperCase() !== h) s = null;
-      if (s && s.code) {
+      var sameAsHash = !!(s && s.code && hashOk && String(s.code).toUpperCase() === h);
+      if (s && s.code && hashOk && !sameAsHash) s = null;
+      if (s && s.code && sameAsHash) {
         S.me.id = s.id; S.me.name = s.name || ''; S.me.isHost = !!s.isHost; S.me.hostSecret = s.hostSecret || null;
         Q.fetchRoom(s.code).then(function (room) {
           if (!room) { Q.clearSession(); S.room = null; S.view = 'home'; render(); return; }
@@ -703,9 +731,31 @@
         }).catch(function () { S.pending = false; S.err = 'مش عارفين نوصل. بص على النت وحاول تاني.'; S.view = 'home'; render(); });
         return;
       }
+      if (s && s.code) { S.resume = { code: s.code, name: s.name || '' }; S.me.name = s.name || lastName(); }
       S.view = 'home'; render();
     });
   };
+
+  // استرجاع القعدة المحفوظة بالزرار، مش لوحده
+  Q.resumeSaved = function () {
+    var s = readSession();
+    if (!s || !s.code) { S.resume = null; render(); return; }
+    S.me.id = s.id; S.me.name = s.name || ''; S.me.isHost = !!s.isHost; S.me.hostSecret = s.hostSecret || null;
+    S.pending = true; render();
+    Q.fetchRoom(s.code).then(function (room) {
+      S.pending = false;
+      if (!room) { Q.clearSession(); S.resume = null; S.err = 'القعدة المحفوظة مش موجودة خلاص.'; S.view = 'home'; render(); return; }
+      if (room.status === 'end') { Q.clearSession(); S.resume = null; S.err = 'القعدة اللي كانت محفوظة خلصت. افتح قعدة جديدة.'; S.view = 'home'; render(); return; }
+      S.resume = null; S.err = '';
+      Q.subscribe(); Q.startPolling();
+      S.view = 'lobby';
+      try { history.replaceState(null, '', '#' + room.code); } catch (e) {}
+      render();
+      Q.syncAll();
+    }).catch(function () { S.pending = false; S.err = 'مش قادرين نوصل. جرّب تاني.'; render(); });
+  };
+
+  Q.dropSaved = function () { Q.clearSession(); S.resume = null; S.me = { id: null, name: lastName(), isHost: false, hostSecret: null }; render(); };
 
   /* ---------- الأحداث ---------- */
   document.addEventListener('click', function (ev) {
@@ -725,11 +775,13 @@
     } else if (act === 'home') {
       S.err = ''; S.view = 'home'; render();
     } else if (act === 'join-go') {
-      var code = (document.getElementById('codeInput') || {}).value || '';
+      var codeRaw = (document.getElementById('codeInput') || {}).value || '';
       var name = ((document.getElementById('nameInput') || {}).value || '').trim();
-      code = code.trim().toUpperCase();
-      if (code.length < 6) { Q.toast('الكود ٦ حروف'); return; }
-      if (!name) { Q.toast('اكتب اسمك'); return; }
+      var code = Q.normCode(codeRaw);
+      S.err = '';
+      if (!code.length) { S.err = 'اكتب كود القعدة الأول. الكود ٦ حروف زي A7K2Q9.'; render(); return; }
+      if (code.length !== 6) { S.err = 'الكود ٦ حروف بالظبط، وانت كتبت ' + Q.ar(code.length) + '. راجع الكود مع صاحبك.'; render(); return; }
+      if (!name) { S.err = 'اكتب اسمك عشان الناس تعرفك في القعدة.'; render(); return; }
       Q.joinRoom(code, name);
     } else if (act === 'joinlink-go') {
       var nm2 = ((document.getElementById('nameInput') || {}).value || '').trim();
@@ -737,6 +789,8 @@
       Q.joinRoom(S.linkCode, nm2);
     } else if (act === 'copy-link') { Q.copyLink(); }
     else if (act === 'leave-room') { Q.askLeave(); }
+    else if (act === 'resume-room') { Q.resumeSaved(); }
+    else if (act === 'drop-session') { Q.dropSaved(); }
     else if (act === 'rounds') { Q.updateRoom({ rounds: +v }); }
     else if (act === 'timer') { Q.updateRoom({ timer_seconds: +v }); }
     else if (act === 'defense') { Q.updateRoom({ defense: v === '1' }); }
