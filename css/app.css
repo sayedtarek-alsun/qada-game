@@ -454,3 +454,6 @@ body.hasvoice .poster{padding-bottom:124px}
   background:linear-gradient(180deg,rgba(255,107,107,.9),rgba(214,72,72,.9));
   color:#2A0C0C;border:1px solid rgba(255,150,150,.5);
 }
+
+/* قعدة محفوظة في البيت */
+.board.resume{border-color:rgba(245,194,75,.35);background:linear-gradient(180deg,rgba(245,194,75,.10),rgba(23,20,50,.6))}
