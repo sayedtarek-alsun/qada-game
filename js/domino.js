@@ -236,7 +236,7 @@
       5: [[0.24, 0.22], [0.76, 0.22], [0.5, 0.5], [0.24, 0.78], [0.76, 0.78]],
       6: [[0.26, 0.18], [0.74, 0.18], [0.26, 0.5], [0.74, 0.5], [0.26, 0.82], [0.74, 0.82]]
     }[n] || [];
-    var r = Math.min(halfW, halfH) * 0.19;
+    var r = Math.min(halfW, halfH) * 0.225;
     return pos.map(function (q) {
       var x = (cx - halfW + 2 * halfW * q[0]).toFixed(1);
       var y = (cy - halfH + 2 * halfH * q[1]).toFixed(1);
