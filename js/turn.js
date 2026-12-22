@@ -1,23 +1,14 @@
-/* قعدة — إعداد سيرفرات الـICE (STUN + TURN)
-   الملف ده هو المكان الوحيد اللي بيتظبط فيه الـTURN.
-   اللي مكتوب تحت دي بيانات Open Relay العامة (Metered) — مش سر ومش مفتاح حساب،
-   منشورة على موقعهم للاستخدام المجاني المحدود. لو جبنا حساب خاص بنا، بنستبدل
-   السطور دي بمصفوفة iceServers اللي بترجع من السيرفر (بيانات مؤقتة) ومش بنكتب
-   أي سر هنا. */
+/* قعدة — إعداد سيرفرات الـICE (STUN)
+   ملاحظة مهمة (٢٢ ديسمبر ٢٠٢٦): سيرفر openrelay.metered.ca اللي كان مستخدم قبل كده
+   بقى ميت — الدومين بقى بيرجع 192.0.2.1 (عنوان وهمي) ومالوش أي استجابة، فشلنا نلاقي
+   منه relay candidate من أي شبكة. سيبه بره لحد ما يبقى عندنا سيرفر TURN شغال بحساب.
+   من غير TURN، الاتصال الصوتي لازم يكون مباشر بين اللاعبين (نفس الواي فاي بيلاقي
+   بعضه على طول). أول ما يبقى عندنا TURN، بيتحط هنا في iceServers وبس. */
 window.QADA_TURN = {
   enabled: true,
   iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' },
-    {
-      urls: [
-        'turn:openrelay.metered.ca:80',
-        'turn:openrelay.metered.ca:443',
-        'turn:openrelay.metered.ca:443?transport=tcp',
-        'turns:openrelay.metered.ca:443?transport=tcp'
-      ],
-      username: 'openrelayproject',
-      credential: 'openrelayproject'
-    }
+    { urls: 'stun:stun.cloudflare.com:3478' }
   ]
 };
